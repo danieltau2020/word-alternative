@@ -1,5 +1,4 @@
 import { useEditor, EditorContent } from '@tiptap/react';
-// FIX: Changed all TipTap imports to named imports { } for Vite/Rolldown compatibility
 import { StarterKit } from '@tiptap/starter-kit';
 import { Underline } from '@tiptap/extension-underline';
 import { TextAlign } from '@tiptap/extension-text-align';
@@ -9,6 +8,8 @@ import { Table } from '@tiptap/extension-table';
 import { TableRow } from '@tiptap/extension-table-row';
 import { TableCell } from '@tiptap/extension-table-cell';
 import { TableHeader } from '@tiptap/extension-table-header';
+// NEW: FontSize & FontFamily are named exports of the text-style package
+import { TextStyle, FontSize, FontFamily } from '@tiptap/extension-text-style';
 
 import { useEffect, useState } from 'react';
 import { saveAs } from 'file-saver';
@@ -22,20 +23,17 @@ const Editor = () => {
     extensions: [
       StarterKit,
       Underline,
-      TextAlign.configure({ 
-        types: ['heading', 'paragraph'] 
-      }),
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight,
-      Image.configure({
-        inline: false,
-        allowBase64: true, 
-      }),
-      Table.configure({
-        resizable: true,
-      }),
+      Image.configure({ inline: false, allowBase64: true }),
+      Table.configure({ resizable: true }),
       TableRow,
       TableHeader,
       TableCell,
+      // NEW: register the text-style mark + the two style extensions
+      TextStyle,
+      FontSize,
+      FontFamily,
     ],
     content: '<p>Start typing your document... Your work is automatically saved locally to prevent data loss during outages.</p>',
     onUpdate: ({ editor }) => {
@@ -47,9 +45,7 @@ const Editor = () => {
   useEffect(() => {
     if (editor) {
       const savedContent = localStorage.getItem('word-alt-content');
-      if (savedContent) {
-        editor.commands.setContent(savedContent);
-      }
+      if (savedContent) editor.commands.setContent(savedContent);
     }
   }, [editor]);
 
@@ -63,16 +59,13 @@ const Editor = () => {
   const handleExport = async () => {
     if (!editor) return;
     setStatus('Generating Word Document...');
-    
     try {
       const html = editor.getHTML();
       const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`;
-      
       const docxBuffer = await htmlToDocx(fullHtml);
       const blob = new Blob([docxBuffer], {
         type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       });
-      
       saveAs(blob, `document-${new Date().toISOString().slice(0, 10)}.docx`);
       setStatus('Exported successfully');
     } catch (error) {
@@ -89,7 +82,7 @@ const Editor = () => {
       </div>
       <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex justify-between">
         <span>Status: {status}</span>
-        <span>Word Alternative v1.1 | Offline-Ready</span>
+        <span>Word Alternative v1.2 | Offline-Ready</span>
       </div>
     </div>
   );
