@@ -8,16 +8,24 @@ import { Table } from '@tiptap/extension-table';
 import { TableRow } from '@tiptap/extension-table-row';
 import { TableCell } from '@tiptap/extension-table-cell';
 import { TableHeader } from '@tiptap/extension-table-header';
-// NEW: FontSize & FontFamily are named exports of the text-style package
 import { TextStyle, FontSize, FontFamily } from '@tiptap/extension-text-style';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { saveAs } from 'file-saver';
 import htmlToDocx from 'html-to-docx';
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import Toolbar from './Toolbar';
+
+// A4 width in CSS pixels (21cm @ 96dpi) used for "fit to width" math
+const PAPER_WIDTH_PX = (21 / 2.54) * 96;
+const MIN_ZOOM = 0.3;
+const MAX_ZOOM = 2;
+const clamp = (v) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(v * 100) / 100));
 
 const Editor = () => {
   const [status, setStatus] = useState('Ready');
+  const [zoom, setZoom] = useState(1);
+  const scrollRef = useRef(null);
 
   const editor = useEditor({
     extensions: [
@@ -30,7 +38,6 @@ const Editor = () => {
       TableRow,
       TableHeader,
       TableCell,
-      // NEW: register the text-style mark + the two style extensions
       TextStyle,
       FontSize,
       FontFamily,
@@ -48,6 +55,39 @@ const Editor = () => {
       if (savedContent) editor.commands.setContent(savedContent);
     }
   }, [editor]);
+
+  const zoomIn = useCallback(() => setZoom((z) => clamp(z + 0.1)), []);
+  const zoomOut = useCallback(() => setZoom((z) => clamp(z - 0.1)), []);
+  const resetZoom = useCallback(() => setZoom(1), []);
+
+  const fitToWidth = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const available = el.clientWidth - 64; // subtract p-8 (32px each side)
+    setZoom(clamp(available / PAPER_WIDTH_PX));
+  }, []);
+
+  // On first load, auto-shrink to fit small screens (never auto-zoom past 100%)
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const available = el.clientWidth - 64;
+    if (available < PAPER_WIDTH_PX) {
+      setZoom(clamp(Math.min(1, available / PAPER_WIDTH_PX)));
+    }
+  }, []);
+
+  // Keyboard shortcuts: Ctrl/Cmd + (=/-/0)  ->  zoom in / out / reset
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key === '=' || e.key === '+') { e.preventDefault(); zoomIn(); }
+      else if (e.key === '-') { e.preventDefault(); zoomOut(); }
+      else if (e.key === '0') { e.preventDefault(); resetZoom(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomIn, zoomOut, resetZoom]);
 
   const handleManualSave = () => {
     if (editor) {
@@ -74,15 +114,50 @@ const Editor = () => {
     }
   };
 
+  const pct = Math.round(zoom * 100);
+
+  const ZoomBtn = ({ onClick, title, children }) => (
+    <button
+      onClick={onClick}
+      title={title}
+      className="p-1 rounded hover:bg-gray-200 text-gray-600 transition"
+    >
+      {children}
+    </button>
+  );
+
   return (
     <div className="flex flex-col h-screen">
       <Toolbar editor={editor} onExport={handleExport} onSave={handleManualSave} />
-      <div className="flex-1 overflow-auto p-8 bg-gray-50 flex justify-center">
-        <EditorContent editor={editor} />
+
+      {/* Editor area — the w-fit wrapper is what gets zoomed */}
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-auto p-8 bg-gray-50 flex justify-center"
+      >
+        <div className="w-fit" style={{ zoom }}>
+          <EditorContent editor={editor} />
+        </div>
       </div>
-      <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex justify-between">
+
+      {/* Footer / status bar with zoom controls */}
+      <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-3 flex-wrap">
         <span>Status: {status}</span>
-        <span>Word Alternative v1.2 | Offline-Ready</span>
+
+        <div className="flex items-center gap-1">
+          <ZoomBtn onClick={zoomOut} title="Zoom out (Ctrl -)"><ZoomOut size={14} /></ZoomBtn>
+          <button
+            onClick={resetZoom}
+            title="Reset to 100% (Ctrl 0)"
+            className="px-2 py-0.5 rounded hover:bg-gray-200 text-gray-700 font-medium tabular-nums min-w-[3rem] text-center"
+          >
+            {pct}%
+          </button>
+          <ZoomBtn onClick={zoomIn} title="Zoom in (Ctrl +)"><ZoomIn size={14} /></ZoomBtn>
+          <ZoomBtn onClick={fitToWidth} title="Fit page to window"><Maximize2 size={14} /></ZoomBtn>
+        </div>
+
+        <span>Word Alternative v1.3 | Offline-Ready</span>
       </div>
     </div>
   );
