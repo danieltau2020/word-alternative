@@ -25,3 +25,30 @@ body {
 .tiptap code { @apply bg-gray-100 text-red-500 px-1 py-0.5 rounded text-sm font-mono; }
 .tiptap pre { @apply bg-gray-800 text-white p-4 rounded-lg mb-4 overflow-x-auto; }
 .tiptap mark { @apply bg-yellow-200; }
+
+/* Add to src/index.css */
+
+/* Table Styles */
+.tiptap table {
+  @apply border-collapse border border-gray-300 my-4 w-full;
+}
+.tiptap th, .tiptap td {
+  @apply border border-gray-300 px-4 py-2 text-left;
+}
+.tiptap th {
+  @apply bg-gray-100 font-bold;
+}
+.tiptap .selectedCell:after {
+  @apply bg-blue-200 opacity-50;
+  content: "";
+  left: 0; right: 0; top: 0; bottom: 0;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Image Styles */
+.tiptap img {
+  @apply max-w-full h-auto rounded-lg shadow-sm my-4;
+  display: block;
+}
