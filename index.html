@@ -6,6 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>word-alternative</title>
   </head>
+  <script>
+  // Remove Netlify badge when print dialog opens
+  window.addEventListener('beforeprint', () => {
+    const badges = document.querySelectorAll('[class*="netlify"], [href*="netlify.com"]');
+    badges.forEach(el => el.style.display = 'none');
+  });
+  window.addEventListener('afterprint', () => {
+    const badges = document.querySelectorAll('[class*="netlify"], [href*="netlify.com"]');
+    badges.forEach(el => el.style.display = '');
+  });
+</script>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>

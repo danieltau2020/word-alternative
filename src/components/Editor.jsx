@@ -158,10 +158,12 @@ const Editor = () => {
   };
 
   const handleExportPdf = () => {
-    setStatus('Preparing PDF...');
-    // Use browser's native print-to-PDF
-    window.print();
-    setStatus('PDF export ready');
+    // Brief delay ensures the DOM is in a stable state before the print dialog opens
+    setStatus('Opening print dialog...');
+    setTimeout(() => {
+      window.print();
+      setStatus('PDF ready');
+    }, 100);
   };
 
   const handleSaveMargins = (newMargins) => {
@@ -189,31 +191,38 @@ const Editor = () => {
 
   return (
     <div className="flex flex-col h-screen">
-      <Toolbar 
-        editor={editor} 
-        onExport={handleExport} 
-        onSave={handleManualSave}
-        onNew={handleNewDocument}
-        onOpenDocx={handleOpenDocx}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onExportPdf={handleExportPdf}
-      />
+      {/* Toolbar — hidden in print via .app-toolbar */}
+      <div className="app-toolbar">
+        <Toolbar 
+          editor={editor} 
+          onExport={handleExport} 
+          onSave={handleManualSave}
+          onNew={handleNewDocument}
+          onOpenDocx={handleOpenDocx}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onExportPdf={handleExportPdf}
+        />
+      </div>
 
+      {/* Scroll area — padding removed in print via .app-scroll-area */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-auto p-8 bg-gray-50 flex justify-center print:p-0 print:bg-white"
+        className="app-scroll-area flex-1 overflow-auto p-8 bg-gray-50 flex justify-center"
       >
-        <div style={{ zoom: zoom / 100, display: 'inline-block' }} className="print:zoom-100">
-          <div className="bg-white shadow-lg rounded-lg print:shadow-none" style={paddingStyle}>
+        {/* Zoom wrapper — reset to zoom:1 in print via .app-zoom-wrapper */}
+        <div className="app-zoom-wrapper" style={{ zoom: zoom / 100, display: 'inline-block' }}>
+          {/* Paper — shadow/rounded removed in print via .app-paper */}
+          <div className="app-paper bg-white shadow-lg rounded-lg" style={paddingStyle}>
             <EditorContent editor={editor} />
           </div>
         </div>
       </div>
 
-      <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-4 print:hidden">
+      {/* Footer — hidden in print via .app-footer */}
+      <div className="app-footer bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-4">
         <span className="whitespace-nowrap">Status: {status}</span>
 
-        <div className="flex items-center gap-1 border-x border-gray-200 px-3">
+        <div className="app-zoom-bar flex items-center gap-1 border-x border-gray-200 px-3">
           <ZoomBtn onClick={zoomOut} title="Zoom out (Ctrl -)" disabled={zoom <= MIN_ZOOM}>
             <ZoomOut size={16} />
           </ZoomBtn>

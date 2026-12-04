@@ -53,43 +53,88 @@ body {
   display: block;
 }
 
-/* Print Styles for PDF Export */
+/* ============================================
+   PRINT STYLES — hide ALL UI, only show document
+   ============================================ */
 @media print {
   @page {
     size: A4;
     margin: 0;
   }
-  
-  body {
-    @apply bg-white;
-    margin: 0;
-    padding: 0;
+
+  /* Reset body to pure white, no padding */
+  html, body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
   }
 
-  .tiptap {
-    width: 21cm;
-    min-height: auto;
-    box-shadow: none;
-  }
-
-  /* Hide UI elements when printing */
-  .print\\:hidden {
+  /* Hide the entire app shell except the document */
+  .app-toolbar,
+  .app-footer,
+  .app-zoom-bar,
+  .netlify-badge,
+  button,
+  select,
+  input[type="color"],
+  input[type="file"] {
     display: none !important;
   }
 
-  .print\\:p-0 {
+  /* Make the scroll container fill the page with no padding */
+  .app-scroll-area {
     padding: 0 !important;
+    background: white !important;
+    overflow: visible !important;
   }
 
-  .print\\:bg-white {
-    background-color: white !important;
-  }
-
-  .print\\:shadow-none {
-    box-shadow: none !important;
-  }
-
-  .print\\:zoom-100 {
+  /* Remove zoom scaling so the document prints at true size */
+  .app-zoom-wrapper {
     zoom: 1 !important;
+    display: block !important;
+  }
+
+  /* Remove shadow and rounded corners from the paper */
+  .app-paper {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: white !important;
+    margin: 0 !important;
+  }
+
+  /* The actual editor content — let it flow naturally */
+  .tiptap {
+    width: 21cm !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    margin: 0 auto !important;
+  }
+
+  /* Prevent page breaks inside elements */
+  .tiptap p,
+  .tiptap h1,
+  .tiptap h2,
+  .tiptap h3,
+  .tiptap ul,
+  .tiptap ol,
+  .tiptap blockquote,
+  .tiptap table,
+  .tiptap img {
+    page-break-inside: avoid;
+  }
+
+  .tiptap h1,
+  .tiptap h2,
+  .tiptap h3 {
+    page-break-after: avoid;
+  }
+}
+
+/* Hide Netlify's injected badge during print */
+@media print {
+  div[style*="position: fixed"][style*="bottom"],
+  a[href*="netlify.com"] {
+    display: none !important;
   }
 }
