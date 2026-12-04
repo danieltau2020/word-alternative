@@ -52,102 +52,194 @@ export async function measureAndPaginate(html, margins) {
   return { blocks, totalPages, contentHeightPx, contentWidthPx };
 }
 
-export function buildPrintPages(blocks, margins, pageNumbers) {
-  let root = document.getElementById('print-root');
-  if (!root) {
-    root = document.createElement('div');
-    root.id = 'print-root';
-    document.body.appendChild(root);
-  }
-  root.innerHTML = '';
-  root.style.display = 'block';
-
-  let currentPageEl = null;
-  let currentPageContent = null;
+/**
+ * Build a complete HTML document string for the print window.
+ * This is much more reliable than manipulating a hidden div.
+ */
+export function buildPrintHtml(blocks, margins, pageNumbers) {
+  let pagesHtml = '';
   let currentPageIdx = -1;
+  let currentPageContent = '';
 
   blocks.forEach((block) => {
     if (block.page !== currentPageIdx) {
+      // Close previous page if exists
+      if (currentPageIdx !== -1) {
+        pagesHtml += `</div></div>`;
+      }
       currentPageIdx = block.page;
-      
-      currentPageEl = document.createElement('div');
-      currentPageEl.className = 'print-page';
-      currentPageEl.style.cssText = `position:relative;width:210mm;min-height:297mm;background:#fff;page-break-after:always;overflow:hidden;`;
-      
-      currentPageContent = document.createElement('div');
-      currentPageContent.className = 'tiptap print-content';
-      currentPageContent.style.cssText = `padding:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;width:100%;box-sizing:border-box;`;
-      
-      currentPageEl.appendChild(currentPageContent);
-      root.appendChild(currentPageEl);
+      currentPageContent = '';
     }
 
-    const clone = block.el.cloneNode(true);
-    clone.style.cssText = 'break-inside:avoid;page-break-inside:avoid;';
-    currentPageContent.appendChild(clone);
+    // Clone the block's outer HTML
+    currentPageContent += block.el.outerHTML;
   });
 
-  if (pageNumbers && pageNumbers.enabled) {
-    const pageElements = root.querySelectorAll('.print-page');
-    pageElements.forEach((pageEl, idx) => {
-      const numEl = document.createElement('div');
-      numEl.className = 'print-page-number';
-      numEl.textContent = String((pageNumbers.startAt || 1) + idx);
-      
-      const [vert, horiz] = String(pageNumbers.position || 'bottom-center').split('-');
-      
-      let styles = 'position:absolute;';
-      styles += 'font-family:Calibri,Arial,sans-serif;';
-      styles += 'font-size:11pt;';
-      styles += 'font-weight:bold;';
-      styles += 'color:#000000;';
-      styles += 'z-index:1000;';
-      
-      if (vert === 'top') {
-        styles += 'top:5mm;';
-      } else {
-        styles += 'bottom:5mm;';
-      }
-      
-      if (horiz === 'left') {
-        styles += 'left:10mm;';
-        styles += 'text-align:left;';
-      } else if (horiz === 'right') {
-        styles += 'right:10mm;';
-        styles += 'text-align:right;';
-      } else {
-        styles += 'left:0;right:0;';
-        styles += 'text-align:center;';
-      }
-      
-      numEl.style.cssText = styles;
-      pageEl.appendChild(numEl);
-    });
+  // Close last page
+  if (currentPageIdx !== -1) {
+    pagesHtml += `</div></div>`;
   }
 
-  console.log(`Built ${root.children.length} print pages`);
-  return root.children.length;
+  // Rebuild pages properly
+  pagesHtml = '';
+  currentPageIdx = -1;
+  
+  blocks.forEach((block) => {
+    if (block.page !== currentPageIdx) {
+      if (currentPageIdx !== -1) {
+        pagesHtml += `</div>`; // close content
+        pagesHtml += buildPageNumberHtml(currentPageIdx, margins, pageNumbers);
+        pagesHtml += `</div>`; // close page
+      }
+      currentPageIdx = block.page;
+      pagesHtml += `<div class="print-page">`;
+      pagesHtml += `<div class="print-content" style="padding:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;">`;
+    }
+    pagesHtml += block.el.outerHTML;
+  });
+
+  // Close last page
+  if (currentPageIdx !== -1) {
+    pagesHtml += `</div>`; // close content
+    pagesHtml += buildPageNumberHtml(currentPageIdx, margins, pageNumbers);
+    pagesHtml += `</div>`; // close page
+  }
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Document</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { 
+      background: #fff; 
+      margin: 0; 
+      padding: 0;
+      font-family: Calibri, Arial, sans-serif;
+    }
+    .print-page {
+      position: relative;
+      width: 210mm;
+      min-height: 297mm;
+      background: #fff;
+      page-break-after: always;
+      page-break-inside: avoid;
+      overflow: hidden;
+    }
+    .print-page:last-child {
+      page-break-after: auto;
+    }
+    .print-content {
+      width: 100%;
+    }
+    .print-content p { margin-bottom: 1em; }
+    .print-content h1 { font-size: 1.5em; font-weight: bold; margin-bottom: 0.5em; }
+    .print-content h2 { font-size: 1.25em; font-weight: bold; margin-bottom: 0.5em; }
+    .print-content h3 { font-size: 1.1em; font-weight: bold; margin-bottom: 0.5em; }
+    .print-content ul { list-style: disc; padding-left: 1.5em; margin-bottom: 1em; }
+    .print-content ol { list-style: decimal; padding-left: 1.5em; margin-bottom: 1em; }
+    .print-content blockquote { border-left: 3px solid #ccc; padding-left: 1em; font-style: italic; margin-bottom: 1em; }
+    .print-content table { border-collapse: collapse; width: 100%; margin-bottom: 1em; }
+    .print-content th, .print-content td { border: 1px solid #ccc; padding: 0.5em; }
+    .print-content th { background: #f0f0f0; font-weight: bold; }
+    .print-content img { max-width: 100%; height: auto; display: block; margin-bottom: 1em; }
+    .print-content mark { background: #ff0; }
+    .print-content pre { background: #f5f5f5; padding: 1em; overflow-x: auto; margin-bottom: 1em; }
+    .print-content code { font-family: monospace; background: #f5f5f5; padding: 0.2em 0.4em; }
+    .print-page-number {
+      position: absolute;
+      font-family: Calibri, Arial, sans-serif;
+      font-size: 11pt;
+      font-weight: bold;
+      color: #000;
+    }
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+${pagesHtml}
+</body>
+</html>`;
 }
 
+function buildPageNumberHtml(pageIdx, margins, pageNumbers) {
+  if (!pageNumbers || !pageNumbers.enabled) return '';
+  
+  const num = (pageNumbers.startAt || 1) + pageIdx;
+  const [vert, horiz] = String(pageNumbers.position || 'bottom-center').split('-');
+  
+  let styles = '';
+  if (vert === 'top') {
+    styles += 'top: 5mm;';
+  } else {
+    styles += 'bottom: 5mm;';
+  }
+  
+  if (horiz === 'left') {
+    styles += 'left: 10mm; text-align: left;';
+  } else if (horiz === 'right') {
+    styles += 'right: 10mm; text-align: right;';
+  } else {
+    styles += 'left: 0; right: 0; text-align: center;';
+  }
+  
+  return `<div class="print-page-number" style="${styles}">${num}</div>`;
+}
+
+/**
+ * Main function: opens a new window with paginated content and triggers print
+ */
 export async function paginateAndPrint({ html, margins, pageNumbers }) {
   try {
+    console.log('Starting PDF export...');
+    
     const { blocks, totalPages } = await measureAndPaginate(html, margins);
     console.log(`Paginated into ${totalPages} pages`);
-    
-    const pageCount = buildPrintPages(blocks, margins, pageNumbers);
-    
-    if (pageCount === 0) {
-      throw new Error('No pages were built');
+
+    if (totalPages === 0) {
+      throw new Error('No content to print');
     }
 
-    // Wait for DOM to fully render
-    await new Promise(resolve => setTimeout(resolve, 500));
+    const printHtml = buildPrintHtml(blocks, margins, pageNumbers);
+    console.log('Built print HTML');
+
+    // Open a new window for printing
+    const printWindow = window.open('', '_blank', 'width=800,height=600');
     
-    // Force a reflow
-    document.getElementById('print-root').offsetHeight;
-    
+    if (!printWindow) {
+      throw new Error('Popup blocked. Please allow popups for this site.');
+    }
+
+    printWindow.document.write(printHtml);
+    printWindow.document.close();
+
+    // Wait for content to load
+    await new Promise(resolve => {
+      printWindow.onload = resolve;
+      setTimeout(resolve, 500); // fallback timeout
+    });
+
+    // Wait for images in the new window
+    const imgs = printWindow.document.querySelectorAll('img');
+    await Promise.all(Array.from(imgs).map((img) =>
+      img.complete ? Promise.resolve()
+        : new Promise((r) => { img.onload = r; img.onerror = r; })
+    ));
+
     console.log('Opening print dialog...');
-    window.print();
+    
+    // Small delay to ensure everything is ready
+    await new Promise(resolve => setTimeout(resolve, 300));
+    
+    printWindow.print();
+    
+    // Don't close immediately - let user finish printing
+    // printWindow.close();
+    
     return true;
   } catch (error) {
     console.error('PDF export failed:', error);

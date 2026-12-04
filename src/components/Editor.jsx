@@ -97,7 +97,21 @@ const Editor = () => {
   const handleOpenDocx = async (file) => { setStatus('Opening document...'); try { const ab = await file.arrayBuffer(); const r = await mammoth.convertToHtml({ arrayBuffer: ab }); if (editor) { editor.commands.setContent(r.value); localStorage.setItem('word-alt-content', r.value); } setStatus(`Opened: ${file.name}`); } catch (e) { console.error(e); setStatus('Failed to open document'); } };
   const handleManualSave = () => { if (editor) { localStorage.setItem('word-alt-content', editor.getHTML()); setStatus('Saved locally'); } };
   const handleExport = async () => { if (!editor) return; setStatus('Generating Word Document...'); try { const html = editor.getHTML(); const buf = await htmlToDocx(`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`); saveAs(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), `document-${new Date().toISOString().slice(0,10)}.docx`); setStatus('Exported successfully'); } catch (e) { console.error(e); setStatus('Export failed'); } };
-  const handleExportPdf = async () => { if (!editor) return; setStatus('Preparing PDF...'); try { await paginateAndPrint({ html: editor.getHTML(), margins, pageNumbers }); setStatus('PDF ready'); } catch (e) { console.error('PDF export failed:', e); setStatus('PDF export failed'); } };
+  const handleExportPdf = async () => {
+  if (!editor) return;
+  setStatus('Preparing PDF...');
+  try {
+    await paginateAndPrint({ 
+      html: editor.getHTML(), 
+      margins, 
+      pageNumbers 
+    });
+    setStatus('PDF ready');
+  } catch (error) {
+    console.error('PDF export failed:', error);
+    setStatus('PDF export failed');
+  }
+};
   const handleSaveMargins = (m) => { setMargins(m); setStatus('Margins updated'); };
   const handleSavePageNumbers = (p) => { setPageNumbers(p); setStatus(p.enabled?'Page numbers enabled':'Page numbers disabled'); };
 
