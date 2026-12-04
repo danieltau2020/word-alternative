@@ -31,9 +31,11 @@ export function layoutBlocks(html, margins) {
   measure.getBoundingClientRect(); // force layout
 
   const children = Array.from(wrap.children);
+  
+  // FIX: was "blocks[i + 1]" but blocks doesn't exist yet - should be "children[i + 1]"
   const advances = children.map((b, i) => {
     const top = b.offsetTop;
-    const bottom = i + 1 < children.length ? blocks[i + 1].offsetTop : top + b.offsetHeight;
+    const bottom = i + 1 < children.length ? children[i + 1].offsetTop : top + b.offsetHeight;
     return bottom - top;
   });
 
