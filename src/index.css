@@ -5,16 +5,19 @@
 
 body {
   @apply bg-gray-100 text-gray-900 font-sans;
+  margin: 0;
+  padding: 0;
 }
 
-/* TipTap Editor Styles */
+/* TipTap Editor Styles (A4 Paper Simulation) */
 .tiptap {
-  @apply bg-white p-12 shadow-lg rounded-lg min-h-[800px] max-w-4xl mx-auto outline-none;
-  /* A4 Paper Simulation */
+  @apply bg-white mx-auto outline-none;
+  /* A4 dimensions */
   width: 21cm; 
   min-height: 29.7cm;
 }
 
+/* Typography */
 .tiptap p { @apply mb-4; }
 .tiptap h1 { @apply text-3xl font-bold mb-4; }
 .tiptap h2 { @apply text-2xl font-bold mb-3; }
@@ -25,8 +28,6 @@ body {
 .tiptap code { @apply bg-gray-100 text-red-500 px-1 py-0.5 rounded text-sm font-mono; }
 .tiptap pre { @apply bg-gray-800 text-white p-4 rounded-lg mb-4 overflow-x-auto; }
 .tiptap mark { @apply bg-yellow-200; }
-
-/* Add to src/index.css */
 
 /* Table Styles */
 .tiptap table {

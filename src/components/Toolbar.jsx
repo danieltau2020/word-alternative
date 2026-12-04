@@ -2,11 +2,11 @@ import {
   Bold, Italic, Underline, Strikethrough, Highlighter, 
   List, ListOrdered, AlignLeft, AlignCenter, AlignRight, 
   Heading1, Heading2, Quote, Undo, Redo, FileDown, Save,
-  Image as ImageIcon, Table, Plus, Minus, Trash2
+  Image as ImageIcon, Table, Plus, Minus, Trash2,
+  FilePlus, FolderOpen, Settings
 } from 'lucide-react';
 import { useRef } from 'react';
 
-// Word-style font stacks
 const FONTS = [
   { label: 'Calibri', value: 'Calibri' },
   { label: 'Arial', value: 'Arial' },
@@ -22,14 +22,14 @@ const FONTS = [
 
 const SIZES = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '36', '48', '72'];
 
-const Toolbar = ({ editor, onExport, onSave }) => {
+const Toolbar = ({ editor, onExport, onSave, onNew, onOpenDocx, onOpenSettings }) => {
   const fileInputRef = useRef(null);
+  const docxInputRef = useRef(null);
 
   if (!editor) return null;
 
-  // Read current textStyle attributes to keep the dropdowns in sync
   const currentFontFamily = editor.getAttributes('textStyle').fontFamily || 'Calibri';
-  const rawFontSize = editor.getAttributes('textStyle').fontSize; // e.g. "24px" or null
+  const rawFontSize = editor.getAttributes('textStyle').fontSize;
   const currentFontSize = rawFontSize ? rawFontSize.replace('px', '') : '11';
 
   const handleImageUpload = (e) => {
@@ -40,6 +40,14 @@ const Toolbar = ({ editor, onExport, onSave }) => {
         editor.chain().focus().setImage({ src: readerEvent.target.result }).run();
       };
       reader.readAsDataURL(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleDocxOpen = (e) => {
+    const file = e.target.files?.[0];
+    if (file && onOpenDocx) {
+      onOpenDocx(file);
     }
     e.target.value = '';
   };
@@ -78,7 +86,7 @@ const Toolbar = ({ editor, onExport, onSave }) => {
 
   return (
     <div className="bg-white border-b border-gray-200 p-2 flex flex-wrap gap-1 items-center sticky top-0 z-10 shadow-sm">
-      {/* Font Family + Size (Word style) */}
+      {/* Font Family + Size */}
       <div className="flex gap-2 border-r border-gray-200 pr-2 mr-2">
         <Select value={currentFontFamily} onChange={handleFontFamilyChange} className="w-36">
           <option value="">— Reset —</option>
@@ -141,11 +149,26 @@ const Toolbar = ({ editor, onExport, onSave }) => {
         )}
       </div>
 
-      {/* Save & Export */}
-      <div className="flex gap-1 ml-auto">
+      {/* File Operations & Settings */}
+      <div className="flex gap-1 ml-auto items-center">
+        <input type="file" ref={docxInputRef} className="hidden" accept=".docx" onChange={handleDocxOpen} />
+        
+        <button onClick={onNew} className="flex items-center gap-2 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded text-sm font-medium">
+          <FilePlus size={16} /> New
+        </button>
+        
+        <button onClick={() => docxInputRef.current.click()} className="flex items-center gap-2 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded text-sm font-medium">
+          <FolderOpen size={16} /> Open .docx
+        </button>
+
         <button onClick={onSave} className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-sm font-medium">
           <Save size={16} /> Local Save
         </button>
+
+        <button onClick={onOpenSettings} className="p-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded" title="Page Settings">
+          <Settings size={16} />
+        </button>
+
         <button onClick={onExport} className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm font-medium">
           <FileDown size={16} /> Export .docx
         </button>

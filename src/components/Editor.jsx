@@ -10,21 +10,36 @@ import { TableCell } from '@tiptap/extension-table-cell';
 import { TableHeader } from '@tiptap/extension-table-header';
 import { TextStyle, FontSize, FontFamily } from '@tiptap/extension-text-style';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { saveAs } from 'file-saver';
 import htmlToDocx from 'html-to-docx';
-import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import mammoth from 'mammoth';
+import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import Toolbar from './Toolbar';
+import SettingsModal from './SettingsModal';
 
-// A4 width in CSS pixels (21cm @ 96dpi) used for "fit to width" math
-const PAPER_WIDTH_PX = (21 / 2.54) * 96;
-const MIN_ZOOM = 0.3;
-const MAX_ZOOM = 2;
-const clamp = (v) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(v * 100) / 100));
+const PAPER_WIDTH_PX = 794;
+const MIN_ZOOM = 50;
+const MAX_ZOOM = 200;
+const STEP = 10;
+const MM_TO_PX = 3.78; // 1mm ≈ 3.78px at 96 DPI
+
+const clamp = (n) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, n));
+
+const DEFAULT_MARGINS = { top: 25.4, bottom: 25.4, left: 25.4, right: 25.4 };
 
 const Editor = () => {
   const [status, setStatus] = useState('Ready');
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(() => {
+    const saved = parseInt(localStorage.getItem('word-alt-zoom'), 10);
+    return Number.isFinite(saved) ? clamp(saved) : 100;
+  });
+  const [margins, setMargins] = useState(() => {
+    const saved = localStorage.getItem('word-alt-margins');
+    return saved ? JSON.parse(saved) : DEFAULT_MARGINS;
+  });
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
   const scrollRef = useRef(null);
 
   const editor = useEditor({
@@ -56,38 +71,65 @@ const Editor = () => {
     }
   }, [editor]);
 
-  const zoomIn = useCallback(() => setZoom((z) => clamp(z + 0.1)), []);
-  const zoomOut = useCallback(() => setZoom((z) => clamp(z - 0.1)), []);
-  const resetZoom = useCallback(() => setZoom(1), []);
+  useEffect(() => {
+    localStorage.setItem('word-alt-zoom', String(zoom));
+  }, [zoom]);
+
+  useEffect(() => {
+    localStorage.setItem('word-alt-margins', JSON.stringify(margins));
+  }, [margins]);
+
+  const zoomIn = useCallback(() => setZoom((z) => clamp(z + STEP)), []);
+  const zoomOut = useCallback(() => setZoom((z) => clamp(z - STEP)), []);
+  const zoomReset = useCallback(() => setZoom(100), []);
 
   const fitToWidth = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const available = el.clientWidth - 64; // subtract p-8 (32px each side)
-    setZoom(clamp(available / PAPER_WIDTH_PX));
+    const container = scrollRef.current;
+    if (!container) return;
+    const available = container.clientWidth - 64;
+    const next = Math.round((available / PAPER_WIDTH_PX) * 100);
+    setZoom(clamp(next));
   }, []);
 
-  // On first load, auto-shrink to fit small screens (never auto-zoom past 100%)
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const available = el.clientWidth - 64;
-    if (available < PAPER_WIDTH_PX) {
-      setZoom(clamp(Math.min(1, available / PAPER_WIDTH_PX)));
-    }
-  }, []);
-
-  // Keyboard shortcuts: Ctrl/Cmd + (=/-/0)  ->  zoom in / out / reset
   useEffect(() => {
     const onKey = (e) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       if (e.key === '=' || e.key === '+') { e.preventDefault(); zoomIn(); }
       else if (e.key === '-') { e.preventDefault(); zoomOut(); }
-      else if (e.key === '0') { e.preventDefault(); resetZoom(); }
+      else if (e.key === '0') { e.preventDefault(); zoomReset(); }
+      else if (e.key === '1') { e.preventDefault(); fitToWidth(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [zoomIn, zoomOut, resetZoom]);
+  }, [zoomIn, zoomOut, zoomReset, fitToWidth]);
+
+  const handleNewDocument = () => {
+    if (window.confirm('Are you sure you want to create a new document? Unsaved changes will be lost.')) {
+      localStorage.removeItem('word-alt-content');
+      if (editor) {
+        editor.commands.setContent('<p>Start typing your document... Your work is automatically saved locally to prevent data loss during outages.</p>');
+      }
+      setStatus('New document created');
+    }
+  };
+
+  const handleOpenDocx = async (file) => {
+    setStatus('Opening document...');
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.convertToHtml({ arrayBuffer });
+      const html = result.value;
+      
+      if (editor) {
+        editor.commands.setContent(html);
+        localStorage.setItem('word-alt-content', html);
+      }
+      setStatus(`Opened: ${file.name}`);
+    } catch (error) {
+      console.error(error);
+      setStatus('Failed to open document');
+    }
+  };
 
   const handleManualSave = () => {
     if (editor) {
@@ -114,51 +156,90 @@ const Editor = () => {
     }
   };
 
-  const pct = Math.round(zoom * 100);
+  const handleSaveMargins = (newMargins) => {
+    setMargins(newMargins);
+    setStatus('Margins updated');
+  };
 
-  const ZoomBtn = ({ onClick, title, children }) => (
+  const ZoomBtn = ({ onClick, children, title, disabled }) => (
     <button
       onClick={onClick}
       title={title}
-      className="p-1 rounded hover:bg-gray-200 text-gray-600 transition"
+      disabled={disabled}
+      className="p-1.5 rounded hover:bg-gray-200 transition disabled:opacity-30 disabled:pointer-events-none text-gray-600"
     >
       {children}
     </button>
   );
 
+  // Calculate padding from margins
+  const paddingStyle = {
+    paddingTop: `${margins.top * MM_TO_PX}px`,
+    paddingBottom: `${margins.bottom * MM_TO_PX}px`,
+    paddingLeft: `${margins.left * MM_TO_PX}px`,
+    paddingRight: `${margins.right * MM_TO_PX}px`,
+  };
+
   return (
     <div className="flex flex-col h-screen">
-      <Toolbar editor={editor} onExport={handleExport} onSave={handleManualSave} />
+      <Toolbar 
+        editor={editor} 
+        onExport={handleExport} 
+        onSave={handleManualSave}
+        onNew={handleNewDocument}
+        onOpenDocx={handleOpenDocx}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+      />
 
-      {/* Editor area — the w-fit wrapper is what gets zoomed */}
       <div
         ref={scrollRef}
         className="flex-1 overflow-auto p-8 bg-gray-50 flex justify-center"
       >
-        <div className="w-fit" style={{ zoom }}>
-          <EditorContent editor={editor} />
+        <div style={{ zoom: zoom / 100, display: 'inline-block' }}>
+          <div className="bg-white shadow-lg rounded-lg" style={paddingStyle}>
+            <EditorContent editor={editor} />
+          </div>
         </div>
       </div>
 
-      {/* Footer / status bar with zoom controls */}
-      <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-3 flex-wrap">
-        <span>Status: {status}</span>
+      <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-4">
+        <span className="whitespace-nowrap">Status: {status}</span>
 
-        <div className="flex items-center gap-1">
-          <ZoomBtn onClick={zoomOut} title="Zoom out (Ctrl -)"><ZoomOut size={14} /></ZoomBtn>
+        <div className="flex items-center gap-1 border-x border-gray-200 px-3">
+          <ZoomBtn onClick={zoomOut} title="Zoom out (Ctrl -)" disabled={zoom <= MIN_ZOOM}>
+            <ZoomOut size={16} />
+          </ZoomBtn>
+
           <button
-            onClick={resetZoom}
+            onClick={zoomReset}
             title="Reset to 100% (Ctrl 0)"
-            className="px-2 py-0.5 rounded hover:bg-gray-200 text-gray-700 font-medium tabular-nums min-w-[3rem] text-center"
+            className="w-14 text-center font-mono text-gray-700 hover:bg-gray-100 rounded py-1"
           >
-            {pct}%
+            {zoom}%
           </button>
-          <ZoomBtn onClick={zoomIn} title="Zoom in (Ctrl +)"><ZoomIn size={14} /></ZoomBtn>
-          <ZoomBtn onClick={fitToWidth} title="Fit page to window"><Maximize2 size={14} /></ZoomBtn>
+
+          <ZoomBtn onClick={zoomIn} title="Zoom in (Ctrl +)" disabled={zoom >= MAX_ZOOM}>
+            <ZoomIn size={16} />
+          </ZoomBtn>
+
+          <ZoomBtn onClick={fitToWidth} title="Fit to width (Ctrl 1)">
+            <Maximize2 size={16} />
+          </ZoomBtn>
+
+          <ZoomBtn onClick={zoomReset} title="Reset zoom">
+            <RotateCcw size={16} />
+          </ZoomBtn>
         </div>
 
-        <span>Word Alternative v1.3 | Offline-Ready</span>
+        <span className="whitespace-nowrap">Word Alternative v1.4 | Offline‑Ready</span>
       </div>
+
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        margins={margins}
+        onSaveMargins={handleSaveMargins}
+      />
     </div>
   );
 };
