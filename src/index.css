@@ -138,3 +138,28 @@ body {
     display: none !important;
   }
 }
+
+/* Aggressively hide Netlify badge in all scenarios */
+div[style*="position: fixed"][style*="bottom"][style*="right"],
+div[style*="position:fixed"][style*="bottom"][style*="right"],
+a[href*="netlify.com"],
+img[alt*="Netlify"],
+[class*="netlify-badge"],
+[id*="netlify-badge"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+@media print {
+  /* Double-check: hide Netlify badge during print */
+  div[style*="position: fixed"][style*="bottom"][style*="right"],
+  div[style*="position:fixed"][style*="bottom"][style*="right"],
+  a[href*="netlify.com"],
+  img[alt*="Netlify"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+}

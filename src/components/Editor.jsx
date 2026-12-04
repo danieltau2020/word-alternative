@@ -157,15 +157,31 @@ const Editor = () => {
     }
   };
 
-  const handleExportPdf = () => {
-    // Brief delay ensures the DOM is in a stable state before the print dialog opens
-    setStatus('Opening print dialog...');
-    setTimeout(() => {
-      window.print();
-      setStatus('PDF ready');
-    }, 100);
+const handleExportPdf = () => {
+  setStatus('Preparing PDF...');
+  
+  // Aggressively remove Netlify badge before printing
+  const removeBadge = () => {
+    const elements = document.querySelectorAll('*');
+    elements.forEach(el => {
+      if (el.textContent?.includes('Netlify') && 
+          !el.closest('.tiptap') && 
+          !el.closest('.app-toolbar') &&
+          !el.closest('.app-footer') &&
+          el.offsetParent !== null) { // Only visible elements
+        el.style.display = 'none';
+      }
+    });
   };
-
+  
+  removeBadge();
+  
+  // Brief delay ensures the DOM is stable
+  setTimeout(() => {
+    window.print();
+    setStatus('PDF ready');
+  }, 200);
+};
   const handleSaveMargins = (newMargins) => {
     setMargins(newMargins);
     setStatus('Margins updated');
