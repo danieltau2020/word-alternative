@@ -12,7 +12,7 @@ body {
 /* TipTap Editor Styles (A4 Paper Simulation) */
 .tiptap {
   @apply bg-white mx-auto outline-none;
-  width: 21cm; 
+  width: 21cm;
   min-height: 29.7cm;
 }
 
@@ -29,15 +29,9 @@ body {
 .tiptap mark { @apply bg-yellow-200; }
 
 /* Table Styles */
-.tiptap table {
-  @apply border-collapse border border-gray-300 my-4 w-full;
-}
-.tiptap th, .tiptap td {
-  @apply border border-gray-300 px-4 py-2 text-left;
-}
-.tiptap th {
-  @apply bg-gray-100 font-bold;
-}
+.tiptap table { @apply border-collapse border border-gray-300 my-4 w-full; }
+.tiptap th, .tiptap td { @apply border border-gray-300 px-4 py-2 text-left; }
+.tiptap th { @apply bg-gray-100 font-bold; }
 .tiptap .selectedCell:after {
   @apply bg-blue-200 opacity-50;
   content: "";
@@ -48,76 +42,53 @@ body {
 }
 
 /* Image Styles */
-.tiptap img {
-  @apply max-w-full h-auto rounded-lg shadow-sm my-4;
-  display: block;
-}
+.tiptap img { @apply max-w-full h-auto rounded-lg shadow-sm my-4; display: block; }
+
+/* ---- Paginated print root: hidden on screen ---- */
+#print-root { display: none; }
+.print-content.tiptap { width: auto; min-height: 0; box-shadow: none; margin: 0; }
 
 /* ============================================
-   PRINT STYLES
+   PRINT: show ONLY the paginated pages
    ============================================ */
 @media print {
-  @page {
-    size: A4;
-    margin: 0;
-  }
+  @page { size: A4; margin: 0; }
 
-  body * {
-    visibility: hidden;
-  }
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
 
-  .app-scroll-area,
-  .app-scroll-area *,
-  .app-zoom-wrapper,
-  .app-zoom-wrapper *,
-  .app-paper,
-  .app-paper *,
-  .tiptap,
-  .tiptap * {
-    visibility: visible !important;
-  }
+  /* Hide the entire editor UI (toolbar, paper, footer, zoom, modal) */
+  .app-root, .app-root * { display: none !important; }
 
-  .app-scroll-area {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: visible !important;
-  }
+  /* Show our JS-generated pages */
+  #print-root { display: block !important; }
 
-  .app-zoom-wrapper {
-    zoom: 1 !important;
-    display: block !important;
-  }
-
-  .app-paper {
+  .print-page {
+    position: relative;
+    width: 210mm;
+    min-height: 297mm;
+    background: #fff !important;
     box-shadow: none !important;
-    border-radius: 0 !important;
-    margin: 0 !important;
-    padding: 25.4mm !important;
+    page-break-after: always;
+    overflow: visible;
   }
 
-  .tiptap {
-    width: 100% !important;
-    min-height: auto !important;
+  .print-content.tiptap {
+    width: auto !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
     margin: 0 !important;
   }
+  .print-content img { max-width: 100% !important; height: auto !important; }
 
-  p, h1, h2, h3, ul, ol, blockquote, table, img {
+  /* Keep atomic blocks whole when the browser does break a long block */
+  .print-content img, .print-content table, .print-content blockquote {
+    break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  h1, h2, h3 {
-    page-break-after: avoid;
-  }
-}
-
-/* Hide Netlify badge when printing */
-div[style*="position: fixed"][style*="bottom"][style*="right"],
-div[style*="position:fixed"][style*="bottom"][style*="right"],
-a[href*="netlify.com"],
-img[alt*="Netlify"] {
-  display: none !important;
+  /* Hide the Netlify badge */
+  div[style*="position: fixed"][style*="bottom"],
+  div[style*="position:fixed"][style*="bottom"],
+  a[href*="netlify.com"],
+  img[alt*="Netlify"] { display: none !important; }
 }

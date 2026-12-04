@@ -17,6 +17,8 @@ import mammoth from 'mammoth';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import Toolbar from './Toolbar';
 import SettingsModal from './SettingsModal';
+import { paginateAndPrint, renderPages } from '../utils/pdfPrint';
+import { usePageCounter } from '../hooks/usePageCounter';
 
 const PAPER_WIDTH_PX = 794;
 const MIN_ZOOM = 50;
@@ -70,6 +72,9 @@ const Editor = () => {
     },
   });
 
+  // LIVE PAGE COUNTER (same algorithm as the PDF)
+  const pageInfo = usePageCounter(editor, scrollRef, margins, zoom);
+
   useEffect(() => {
     if (editor) {
       const savedContent = localStorage.getItem('word-alt-content');
@@ -77,51 +82,23 @@ const Editor = () => {
     }
   }, [editor]);
 
+  useEffect(() => { localStorage.setItem('word-alt-zoom', String(zoom)); }, [zoom]);
+  useEffect(() => { localStorage.setItem('word-alt-margins', JSON.stringify(margins)); }, [margins]);
+  useEffect(() => { localStorage.setItem('word-alt-page-numbers', JSON.stringify(pageNumbers)); }, [pageNumbers]);
+
+  // Keep raw Ctrl+P working: paginate synchronously from localStorage
   useEffect(() => {
-    localStorage.setItem('word-alt-zoom', String(zoom));
-  }, [zoom]);
-
-  useEffect(() => {
-    localStorage.setItem('word-alt-margins', JSON.stringify(margins));
-  }, [margins]);
-
-  useEffect(() => {
-    localStorage.setItem('word-alt-page-numbers', JSON.stringify(pageNumbers));
-  }, [pageNumbers]);
-
-  // Dynamically inject/remove @page CSS for page numbers
-  useEffect(() => {
-    const styleId = 'page-numbers-style';
-    let styleEl = document.getElementById(styleId);
-
-    if (pageNumbers.enabled) {
-      // Remove existing style if present
-      if (styleEl) styleEl.remove();
-
-      // Create new style element with @page rules
-      styleEl = document.createElement('style');
-      styleEl.id = styleId;
-      styleEl.textContent = `
-        @page {
-          @${pageNumbers.position} {
-            content: counter(page);
-            font-family: Calibri, Arial, sans-serif;
-            font-size: 10pt;
-            color: #333;
-          }
-        }
-      `;
-      document.head.appendChild(styleEl);
-    } else {
-      // Remove style element if page numbers are disabled
-      if (styleEl) styleEl.remove();
-    }
-
-    // Cleanup on unmount
-    return () => {
-      if (styleEl) styleEl.remove();
+    const onBeforePrint = () => {
+      try {
+        const html = localStorage.getItem('word-alt-content') || '';
+        const m = JSON.parse(localStorage.getItem('word-alt-margins') || 'null') || DEFAULT_MARGINS;
+        const p = JSON.parse(localStorage.getItem('word-alt-page-numbers') || 'null') || DEFAULT_PAGE_NUMBERS;
+        renderPages({ html, margins: m, pageNumbers: p });
+      } catch (e) { /* ignore */ }
     };
-  }, [pageNumbers]);
+    window.addEventListener('beforeprint', onBeforePrint);
+    return () => window.removeEventListener('beforeprint', onBeforePrint);
+  }, []);
 
   const zoomIn = useCallback(() => setZoom((z) => clamp(z + STEP)), []);
   const zoomOut = useCallback(() => setZoom((z) => clamp(z - STEP)), []);
@@ -163,7 +140,6 @@ const Editor = () => {
       const arrayBuffer = await file.arrayBuffer();
       const result = await mammoth.convertToHtml({ arrayBuffer });
       const html = result.value;
-      
       if (editor) {
         editor.commands.setContent(html);
         localStorage.setItem('word-alt-content', html);
@@ -200,19 +176,19 @@ const Editor = () => {
     }
   };
 
-  const handleExportPdf = () => {
-    setStatus('Preparing PDF...');
-    setTimeout(() => {
-      window.print();
+  const handleExportPdf = async () => {
+    if (!editor) return;
+    setStatus('Paginating & preparing PDF...');
+    try {
+      await paginateAndPrint({ html: editor.getHTML(), margins, pageNumbers });
       setStatus('PDF ready');
-    }, 100);
+    } catch (e) {
+      console.error(e);
+      setStatus('PDF export failed');
+    }
   };
 
-  const handleSaveMargins = (newMargins) => {
-    setMargins(newMargins);
-    setStatus('Margins updated');
-  };
-
+  const handleSaveMargins = (newMargins) => { setMargins(newMargins); setStatus('Margins updated'); };
   const handleSavePageNumbers = (newPageNumbers) => {
     setPageNumbers(newPageNumbers);
     setStatus(newPageNumbers.enabled ? 'Page numbers enabled' : 'Page numbers disabled');
@@ -237,11 +213,11 @@ const Editor = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="app-root flex flex-col h-screen">
       <div className="app-toolbar">
-        <Toolbar 
-          editor={editor} 
-          onExport={handleExport} 
+        <Toolbar
+          editor={editor}
+          onExport={handleExport}
           onSave={handleManualSave}
           onNew={handleNewDocument}
           onOpenDocx={handleOpenDocx}
@@ -262,35 +238,22 @@ const Editor = () => {
       </div>
 
       <div className="app-footer bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-4">
-        <span className="whitespace-nowrap">Status: {status}</span>
-
-        <div className="app-zoom-bar flex items-center gap-1 border-x border-gray-200 px-3">
-          <ZoomBtn onClick={zoomOut} title="Zoom out (Ctrl -)" disabled={zoom <= MIN_ZOOM}>
-            <ZoomOut size={16} />
-          </ZoomBtn>
-
-          <button
-            onClick={zoomReset}
-            title="Reset to 100% (Ctrl 0)"
-            className="w-14 text-center font-mono text-gray-700 hover:bg-gray-100 rounded py-1"
-          >
-            {zoom}%
-          </button>
-
-          <ZoomBtn onClick={zoomIn} title="Zoom in (Ctrl +)" disabled={zoom >= MAX_ZOOM}>
-            <ZoomIn size={16} />
-          </ZoomBtn>
-
-          <ZoomBtn onClick={fitToWidth} title="Fit to width (Ctrl 1)">
-            <Maximize2 size={16} />
-          </ZoomBtn>
-
-          <ZoomBtn onClick={zoomReset} title="Reset zoom">
-            <RotateCcw size={16} />
-          </ZoomBtn>
+        <div className="flex items-center gap-3">
+          <span className="whitespace-nowrap">Status: {status}</span>
+          <span className="whitespace-nowrap font-medium text-gray-700">
+            Page {pageInfo.current} of {pageInfo.total}
+          </span>
         </div>
 
-        <span className="whitespace-nowrap">Word Alternative v1.6 | Offline‑Ready</span>
+        <div className="app-zoom-bar flex items-center gap-1 border-x border-gray-200 px-3">
+          <ZoomBtn onClick={zoomOut} title="Zoom out (Ctrl -)" disabled={zoom <= MIN_ZOOM}><ZoomOut size={16} /></ZoomBtn>
+          <button onClick={zoomReset} title="Reset to 100% (Ctrl 0)" className="w-14 text-center font-mono text-gray-700 hover:bg-gray-100 rounded py-1">{zoom}%</button>
+          <ZoomBtn onClick={zoomIn} title="Zoom in (Ctrl +)" disabled={zoom >= MAX_ZOOM}><ZoomIn size={16} /></ZoomBtn>
+          <ZoomBtn onClick={fitToWidth} title="Fit to width (Ctrl 1)"><Maximize2 size={16} /></ZoomBtn>
+          <ZoomBtn onClick={zoomReset} title="Reset zoom"><RotateCcw size={16} /></ZoomBtn>
+        </div>
+
+        <span className="whitespace-nowrap">Word Alternative v1.8 | Offline‑Ready</span>
       </div>
 
       <SettingsModal
