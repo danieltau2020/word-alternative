@@ -37,17 +37,14 @@ export function usePageCounter(editor, scrollRef, margins, zoom) {
     if (!editor) return;
     try {
       const html = editor.getHTML();
-      console.log('Measuring pagination...');
       const pag = await measurePagination(html, marginsRef.current);
       pagRef.current = pag;
-      console.log(`Pagination: ${pag.total} pages`);
       updateCurrent();
     } catch (e) {
       console.error('Pagination error:', e);
     }
   }, [editor, updateCurrent]);
 
-  // Re-measure when content changes
   useEffect(() => {
     if (!editor) return;
     let t;
@@ -65,12 +62,10 @@ export function usePageCounter(editor, scrollRef, margins, zoom) {
     };
   }, [editor, refreshPagination]);
 
-  // Re-measure when margins change
   useEffect(() => {
     refreshPagination();
   }, [margins, refreshPagination]);
 
-  // Update current page on scroll/resize/zoom
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;

@@ -56,7 +56,7 @@ body {
 
   html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
 
-  /* Hide the entire editor UI (toolbar, paper, footer, zoom, modal) */
+  /* Hide the entire editor UI */
   .app-root, .app-root * { display: none !important; }
 
   /* Show our JS-generated pages */
@@ -80,58 +80,12 @@ body {
   }
   .print-content img { max-width: 100% !important; height: auto !important; }
 
-  /* Keep atomic blocks whole when the browser does break a long block */
   .print-content img, .print-content table, .print-content blockquote {
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  /* Hide the Netlify badge */
-  div[style*="position: fixed"][style*="bottom"],
-  div[style*="position:fixed"][style*="bottom"],
-  a[href*="netlify.com"],
-  img[alt*="Netlify"] { display: none !important; }
-}
-
-/* ============================================
-   PRINT: show ONLY the paginated pages
-   ============================================ */
-@media print {
-  @page { size: A4; margin: 0; }
-
-  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-
-  /* Hide the entire editor UI (toolbar, paper, footer, zoom, modal) */
-  .app-root, .app-root * { display: none !important; }
-
-  /* Show our JS-generated pages */
-  #print-root { display: block !important; }
-
-  .print-page {
-    position: relative;
-    width: 210mm;
-    min-height: 297mm;
-    background: #fff !important;
-    box-shadow: none !important;
-    page-break-after: always;
-    overflow: visible;
-  }
-
-  .print-content.tiptap {
-    width: auto !important;
-    min-height: 0 !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-  }
-  .print-content img { max-width: 100% !important; height: auto !important; }
-
-  /* Keep atomic blocks whole when the browser does break a long block */
-  .print-content img, .print-content table, .print-content blockquote {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  /* Aggressively hide Netlify badge and any other injected elements */
+  /* Aggressively hide Netlify badge */
   div[style*="position: fixed"][style*="bottom"],
   div[style*="position:fixed"][style*="bottom"],
   div[style*="position: absolute"][style*="bottom"],
@@ -143,5 +97,7 @@ body {
     display: none !important;
     visibility: hidden !important;
     opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
   }
 }
