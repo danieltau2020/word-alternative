@@ -12,7 +12,6 @@ body {
 /* TipTap Editor Styles (A4 Paper Simulation) */
 .tiptap {
   @apply bg-white mx-auto outline-none;
-  /* A4 dimensions */
   width: 21cm; 
   min-height: 29.7cm;
 }
@@ -52,4 +51,45 @@ body {
 .tiptap img {
   @apply max-w-full h-auto rounded-lg shadow-sm my-4;
   display: block;
+}
+
+/* Print Styles for PDF Export */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  
+  body {
+    @apply bg-white;
+    margin: 0;
+    padding: 0;
+  }
+
+  .tiptap {
+    width: 21cm;
+    min-height: auto;
+    box-shadow: none;
+  }
+
+  /* Hide UI elements when printing */
+  .print\\:hidden {
+    display: none !important;
+  }
+
+  .print\\:p-0 {
+    padding: 0 !important;
+  }
+
+  .print\\:bg-white {
+    background-color: white !important;
+  }
+
+  .print\\:shadow-none {
+    box-shadow: none !important;
+  }
+
+  .print\\:zoom-100 {
+    zoom: 1 !important;
+  }
 }

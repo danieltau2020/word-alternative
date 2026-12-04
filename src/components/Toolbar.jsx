@@ -3,7 +3,7 @@ import {
   List, ListOrdered, AlignLeft, AlignCenter, AlignRight, 
   Heading1, Heading2, Quote, Undo, Redo, FileDown, Save,
   Image as ImageIcon, Table, Plus, Minus, Trash2,
-  FilePlus, FolderOpen, Settings
+  FilePlus, FolderOpen, Settings, Palette
 } from 'lucide-react';
 import { useRef } from 'react';
 
@@ -22,15 +22,17 @@ const FONTS = [
 
 const SIZES = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '36', '48', '72'];
 
-const Toolbar = ({ editor, onExport, onSave, onNew, onOpenDocx, onOpenSettings }) => {
+const Toolbar = ({ editor, onExport, onSave, onNew, onOpenDocx, onOpenSettings, onExportPdf }) => {
   const fileInputRef = useRef(null);
   const docxInputRef = useRef(null);
+  const colorInputRef = useRef(null);
 
   if (!editor) return null;
 
   const currentFontFamily = editor.getAttributes('textStyle').fontFamily || 'Calibri';
   const rawFontSize = editor.getAttributes('textStyle').fontSize;
   const currentFontSize = rawFontSize ? rawFontSize.replace('px', '') : '11';
+  const currentColor = editor.getAttributes('textStyle').color || '#000000';
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -50,6 +52,13 @@ const Toolbar = ({ editor, onExport, onSave, onNew, onOpenDocx, onOpenSettings }
       onOpenDocx(file);
     }
     e.target.value = '';
+  };
+
+  const handleColorChange = (e) => {
+    const color = e.target.value;
+    if (color) {
+      editor.chain().focus().setColor(color).run();
+    }
   };
 
   const handleFontFamilyChange = (e) => {
@@ -119,6 +128,18 @@ const Toolbar = ({ editor, onExport, onSave, onNew, onOpenDocx, onOpenSettings }
         <Btn onClick={() => editor.chain().focus().toggleHighlight().run()} isActive={editor.isActive('highlight')} title="Highlight"><Highlighter size={18} /></Btn>
       </div>
 
+      {/* Font Color */}
+      <div className="flex items-center gap-1 border-r border-gray-200 pr-2 mr-2">
+        <input
+          ref={colorInputRef}
+          type="color"
+          value={currentColor}
+          onChange={handleColorChange}
+          className="w-8 h-8 rounded cursor-pointer border border-gray-300"
+          title="Font Color"
+        />
+      </div>
+
       {/* Lists & Quote */}
       <div className="flex gap-1 border-r border-gray-200 pr-2 mr-2">
         <Btn onClick={() => editor.chain().focus().toggleBulletList().run()} isActive={editor.isActive('bulletList')}><List size={18} /></Btn>
@@ -167,6 +188,10 @@ const Toolbar = ({ editor, onExport, onSave, onNew, onOpenDocx, onOpenSettings }
 
         <button onClick={onOpenSettings} className="p-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded" title="Page Settings">
           <Settings size={16} />
+        </button>
+
+        <button onClick={onExportPdf} className="flex items-center gap-2 px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded text-sm font-medium">
+          <FileDown size={16} /> Save PDF
         </button>
 
         <button onClick={onExport} className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm font-medium">

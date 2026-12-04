@@ -8,7 +8,7 @@ import { Table } from '@tiptap/extension-table';
 import { TableRow } from '@tiptap/extension-table-row';
 import { TableCell } from '@tiptap/extension-table-cell';
 import { TableHeader } from '@tiptap/extension-table-header';
-import { TextStyle, FontSize, FontFamily } from '@tiptap/extension-text-style';
+import { TextStyle, FontSize, FontFamily, Color } from '@tiptap/extension-text-style';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { saveAs } from 'file-saver';
@@ -22,7 +22,7 @@ const PAPER_WIDTH_PX = 794;
 const MIN_ZOOM = 50;
 const MAX_ZOOM = 200;
 const STEP = 10;
-const MM_TO_PX = 3.78; // 1mm ≈ 3.78px at 96 DPI
+const MM_TO_PX = 3.78;
 
 const clamp = (n) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, n));
 
@@ -56,6 +56,7 @@ const Editor = () => {
       TextStyle,
       FontSize,
       FontFamily,
+      Color,
     ],
     content: '<p>Start typing your document... Your work is automatically saved locally to prevent data loss during outages.</p>',
     onUpdate: ({ editor }) => {
@@ -156,6 +157,13 @@ const Editor = () => {
     }
   };
 
+  const handleExportPdf = () => {
+    setStatus('Preparing PDF...');
+    // Use browser's native print-to-PDF
+    window.print();
+    setStatus('PDF export ready');
+  };
+
   const handleSaveMargins = (newMargins) => {
     setMargins(newMargins);
     setStatus('Margins updated');
@@ -172,7 +180,6 @@ const Editor = () => {
     </button>
   );
 
-  // Calculate padding from margins
   const paddingStyle = {
     paddingTop: `${margins.top * MM_TO_PX}px`,
     paddingBottom: `${margins.bottom * MM_TO_PX}px`,
@@ -189,20 +196,21 @@ const Editor = () => {
         onNew={handleNewDocument}
         onOpenDocx={handleOpenDocx}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onExportPdf={handleExportPdf}
       />
 
       <div
         ref={scrollRef}
-        className="flex-1 overflow-auto p-8 bg-gray-50 flex justify-center"
+        className="flex-1 overflow-auto p-8 bg-gray-50 flex justify-center print:p-0 print:bg-white"
       >
-        <div style={{ zoom: zoom / 100, display: 'inline-block' }}>
-          <div className="bg-white shadow-lg rounded-lg" style={paddingStyle}>
+        <div style={{ zoom: zoom / 100, display: 'inline-block' }} className="print:zoom-100">
+          <div className="bg-white shadow-lg rounded-lg print:shadow-none" style={paddingStyle}>
             <EditorContent editor={editor} />
           </div>
         </div>
       </div>
 
-      <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-4">
+      <div className="bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-4 print:hidden">
         <span className="whitespace-nowrap">Status: {status}</span>
 
         <div className="flex items-center gap-1 border-x border-gray-200 px-3">
@@ -231,7 +239,7 @@ const Editor = () => {
           </ZoomBtn>
         </div>
 
-        <span className="whitespace-nowrap">Word Alternative v1.4 | Offline‑Ready</span>
+        <span className="whitespace-nowrap">Word Alternative v1.5 | Offline‑Ready</span>
       </div>
 
       <SettingsModal
