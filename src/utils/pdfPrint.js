@@ -14,14 +14,14 @@ export async function measureAndPaginate(html, margins) {
 
   const measure = document.createElement('div');
   measure.style.cssText = `position:fixed;left:-100000px;top:0;width:${contentWidthPx}px;visibility:hidden;pointer-events:none;`;
-  
+
   const wrap = document.createElement('div');
   wrap.className = 'tiptap print-content';
   wrap.style.cssText = 'width:100%;min-height:0;';
   wrap.innerHTML = html || '';
   measure.appendChild(wrap);
   document.body.appendChild(measure);
-  
+
   await waitForImages(wrap);
   measure.getBoundingClientRect();
 
@@ -35,7 +35,7 @@ export async function measureAndPaginate(html, margins) {
 
   let currentPage = 0;
   let usedHeight = 0;
-  
+
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
     if (i > 0 && usedHeight + block.advance > contentHeightPx) {
@@ -52,38 +52,10 @@ export async function measureAndPaginate(html, margins) {
   return { blocks, totalPages, contentHeightPx, contentWidthPx };
 }
 
-/**
- * Build a complete HTML document string for the print window.
- * This is much more reliable than manipulating a hidden div.
- */
 export function buildPrintHtml(blocks, margins, pageNumbers) {
   let pagesHtml = '';
   let currentPageIdx = -1;
-  let currentPageContent = '';
 
-  blocks.forEach((block) => {
-    if (block.page !== currentPageIdx) {
-      // Close previous page if exists
-      if (currentPageIdx !== -1) {
-        pagesHtml += `</div></div>`;
-      }
-      currentPageIdx = block.page;
-      currentPageContent = '';
-    }
-
-    // Clone the block's outer HTML
-    currentPageContent += block.el.outerHTML;
-  });
-
-  // Close last page
-  if (currentPageIdx !== -1) {
-    pagesHtml += `</div></div>`;
-  }
-
-  // Rebuild pages properly
-  pagesHtml = '';
-  currentPageIdx = -1;
-  
   blocks.forEach((block) => {
     if (block.page !== currentPageIdx) {
       if (currentPageIdx !== -1) {
@@ -98,11 +70,10 @@ export function buildPrintHtml(blocks, margins, pageNumbers) {
     pagesHtml += block.el.outerHTML;
   });
 
-  // Close last page
   if (currentPageIdx !== -1) {
-    pagesHtml += `</div>`; // close content
+    pagesHtml += `</div>`;
     pagesHtml += buildPageNumberHtml(currentPageIdx, margins, pageNumbers);
-    pagesHtml += `</div>`; // close page
+    pagesHtml += `</div>`;
   }
 
   return `<!DOCTYPE html>
@@ -113,9 +84,9 @@ export function buildPrintHtml(blocks, margins, pageNumbers) {
   <style>
     @page { size: A4; margin: 0; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { 
-      background: #fff; 
-      margin: 0; 
+    html, body {
+      background: #fff;
+      margin: 0;
       padding: 0;
       font-family: Calibri, Arial, sans-serif;
     }
@@ -128,12 +99,8 @@ export function buildPrintHtml(blocks, margins, pageNumbers) {
       page-break-inside: avoid;
       overflow: hidden;
     }
-    .print-page:last-child {
-      page-break-after: auto;
-    }
-    .print-content {
-      width: 100%;
-    }
+    .print-page:last-child { page-break-after: auto; }
+    .print-content { width: 100%; }
     .print-content p { margin-bottom: 1em; }
     .print-content h1 { font-size: 1.5em; font-weight: bold; margin-bottom: 0.5em; }
     .print-content h2 { font-size: 1.25em; font-weight: bold; margin-bottom: 0.5em; }
@@ -168,17 +135,17 @@ ${pagesHtml}
 
 function buildPageNumberHtml(pageIdx, margins, pageNumbers) {
   if (!pageNumbers || !pageNumbers.enabled) return '';
-  
+
   const num = (pageNumbers.startAt || 1) + pageIdx;
   const [vert, horiz] = String(pageNumbers.position || 'bottom-center').split('-');
-  
+
   let styles = '';
   if (vert === 'top') {
     styles += 'top: 5mm;';
   } else {
     styles += 'bottom: 5mm;';
   }
-  
+
   if (horiz === 'left') {
     styles += 'left: 10mm; text-align: left;';
   } else if (horiz === 'right') {
@@ -186,17 +153,18 @@ function buildPageNumberHtml(pageIdx, margins, pageNumbers) {
   } else {
     styles += 'left: 0; right: 0; text-align: center;';
   }
-  
+
   return `<div class="print-page-number" style="${styles}">${num}</div>`;
 }
 
 /**
- * Main function: opens a new window with paginated content and triggers print
+ * Main function: opens a new window with paginated content, triggers print,
+ * and AUTO-CLOSES the window as soon as the print dialog is dismissed.
  */
 export async function paginateAndPrint({ html, margins, pageNumbers }) {
   try {
     console.log('Starting PDF export...');
-    
+
     const { blocks, totalPages } = await measureAndPaginate(html, margins);
     console.log(`Paginated into ${totalPages} pages`);
 
@@ -207,9 +175,7 @@ export async function paginateAndPrint({ html, margins, pageNumbers }) {
     const printHtml = buildPrintHtml(blocks, margins, pageNumbers);
     console.log('Built print HTML');
 
-    // Open a new window for printing
     const printWindow = window.open('', '_blank', 'width=800,height=600');
-    
     if (!printWindow) {
       throw new Error('Popup blocked. Please allow popups for this site.');
     }
@@ -217,29 +183,56 @@ export async function paginateAndPrint({ html, margins, pageNumbers }) {
     printWindow.document.write(printHtml);
     printWindow.document.close();
 
-    // Wait for content to load
     await new Promise(resolve => {
       printWindow.onload = resolve;
-      setTimeout(resolve, 500); // fallback timeout
+      setTimeout(resolve, 500); // fallback
     });
 
-    // Wait for images in the new window
     const imgs = printWindow.document.querySelectorAll('img');
     await Promise.all(Array.from(imgs).map((img) =>
       img.complete ? Promise.resolve()
         : new Promise((r) => { img.onload = r; img.onerror = r; })
     ));
 
-    console.log('Opening print dialog...');
-    
-    // Small delay to ensure everything is ready
     await new Promise(resolve => setTimeout(resolve, 300));
-    
+
+    // ---- AUTO-CLOSE the print window when the dialog is dismissed ----
+    let closed = false;
+    const closeWindow = () => {
+      if (closed) return;
+      closed = true;
+      if (!printWindow.closed) {
+        try { printWindow.close(); } catch (e) { /* ignore */ }
+      }
+    };
+
+    // Method 1: afterprint — fires in Chrome, Edge, Firefox, Safari
+    printWindow.addEventListener('afterprint', closeWindow, { once: true });
+
+    // Method 2: matchMedia('print') change — modern & very reliable
+    try {
+      const mq = printWindow.matchMedia('print');
+      const mqHandler = (e) => {
+        if (!e.matches) {           // print state ended -> dialog closed
+          closeWindow();
+          mq.removeEventListener('change', mqHandler);
+        }
+      };
+      mq.addEventListener('change', mqHandler);
+    } catch (e) { /* ignore */ }
+
+    // Method 3: focus fallback — if the window regains focus after the
+    // dialog blurred it, and the above didn't fire, close it.
+    let hadBlur = false;
+    printWindow.addEventListener('blur', () => { hadBlur = true; });
+    printWindow.addEventListener('focus', () => {
+      if (hadBlur && !closed) {
+        setTimeout(closeWindow, 250); // give afterprint priority
+      }
+    });
+
+    console.log('Opening print dialog...');
     printWindow.print();
-    
-    // Don't close immediately - let user finish printing
-    // printWindow.close();
-    
     return true;
   } catch (error) {
     console.error('PDF export failed:', error);
