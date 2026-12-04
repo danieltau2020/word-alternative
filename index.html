@@ -6,68 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>word-alternative</title>
   </head>
-<script>
-  // Aggressively remove Netlify badge
-  function removeNetlifyBadge() {
-    // Try multiple selectors to catch the badge
-    const selectors = [
-      'div[style*="position: fixed"][style*="bottom"]',
-      'div[style*="position:fixed"][style*="bottom"]',
-      'a[href*="netlify.com"]',
-      'img[alt*="Netlify"]',
-      '[class*="netlify"]',
-      '[id*="netlify"]'
-    ];
-    
-    selectors.forEach(selector => {
-      const elements = document.querySelectorAll(selector);
-      elements.forEach(el => {
-        // Check if it's actually the Netlify badge (not our own elements)
-        if (el.textContent.includes('Netlify') || 
-            el.href?.includes('netlify.com') ||
-            el.alt?.includes('Netlify')) {
-          el.remove();
-        }
-      });
-    });
-  }
-
-  // Remove on load
-  window.addEventListener('load', removeNetlifyBadge);
-  
-  // Remove before print
+  <script>
+  // Hide Netlify badge when printing
   window.addEventListener('beforeprint', () => {
-    removeNetlifyBadge();
-    // Also hide any remaining elements
-    const allElements = document.querySelectorAll('*');
-    allElements.forEach(el => {
-      if (el.textContent.includes('Netlify') && 
-          !el.closest('.tiptap') && 
-          !el.closest('.app-toolbar') &&
-          !el.closest('.app-footer')) {
-        el.style.display = 'none';
-      }
-    });
+    const badge = document.querySelector('[class*="netlify"]') || 
+                  document.querySelector('a[href*="netlify.com"]');
+    if (badge) badge.style.display = 'none';
   });
-
-  // Watch for dynamic injection
-  const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-      mutation.addedNodes.forEach((node) => {
-        if (node.nodeType === 1) { // Element node
-          if (node.textContent?.includes('Netlify') ||
-              node.href?.includes('netlify.com') ||
-              node.alt?.includes('Netlify')) {
-            node.remove();
-          }
-        }
-      });
-    });
-  });
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true
+  
+  window.addEventListener('afterprint', () => {
+    const badge = document.querySelector('[class*="netlify"]') || 
+                  document.querySelector('a[href*="netlify.com"]');
+    if (badge) badge.style.display = '';
   });
 </script>
   <body>
