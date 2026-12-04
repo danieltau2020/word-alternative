@@ -27,6 +27,7 @@ const MM_TO_PX = 3.78;
 const clamp = (n) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, n));
 
 const DEFAULT_MARGINS = { top: 25.4, bottom: 25.4, left: 25.4, right: 25.4 };
+const DEFAULT_PAGE_NUMBERS = { enabled: false, position: 'bottom-center', startAt: 1 };
 
 const Editor = () => {
   const [status, setStatus] = useState('Ready');
@@ -37,6 +38,10 @@ const Editor = () => {
   const [margins, setMargins] = useState(() => {
     const saved = localStorage.getItem('word-alt-margins');
     return saved ? JSON.parse(saved) : DEFAULT_MARGINS;
+  });
+  const [pageNumbers, setPageNumbers] = useState(() => {
+    const saved = localStorage.getItem('word-alt-page-numbers');
+    return saved ? JSON.parse(saved) : DEFAULT_PAGE_NUMBERS;
   });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
@@ -79,6 +84,18 @@ const Editor = () => {
   useEffect(() => {
     localStorage.setItem('word-alt-margins', JSON.stringify(margins));
   }, [margins]);
+
+  useEffect(() => {
+    localStorage.setItem('word-alt-page-numbers', JSON.stringify(pageNumbers));
+    // Apply/remove the CSS class that controls page number visibility
+    if (pageNumbers.enabled) {
+      document.documentElement.classList.add('has-page-numbers');
+      document.documentElement.setAttribute('data-page-position', pageNumbers.position);
+      document.documentElement.setAttribute('data-page-start', String(pageNumbers.startAt));
+    } else {
+      document.documentElement.classList.remove('has-page-numbers');
+    }
+  }, [pageNumbers]);
 
   const zoomIn = useCallback(() => setZoom((z) => clamp(z + STEP)), []);
   const zoomOut = useCallback(() => setZoom((z) => clamp(z - STEP)), []);
@@ -157,19 +174,22 @@ const Editor = () => {
     }
   };
 
-const handleExportPdf = () => {
-  setStatus('Preparing PDF...');
-  
-  // Brief delay ensures the DOM is stable
-  setTimeout(() => {
-    window.print();
-    setStatus('PDF ready');
-  }, 100);
-};
+  const handleExportPdf = () => {
+    setStatus('Preparing PDF...');
+    setTimeout(() => {
+      window.print();
+      setStatus('PDF ready');
+    }, 100);
+  };
 
   const handleSaveMargins = (newMargins) => {
     setMargins(newMargins);
     setStatus('Margins updated');
+  };
+
+  const handleSavePageNumbers = (newPageNumbers) => {
+    setPageNumbers(newPageNumbers);
+    setStatus(newPageNumbers.enabled ? 'Page numbers enabled' : 'Page numbers disabled');
   };
 
   const ZoomBtn = ({ onClick, children, title, disabled }) => (
@@ -192,7 +212,6 @@ const handleExportPdf = () => {
 
   return (
     <div className="flex flex-col h-screen">
-      {/* Toolbar — hidden in print via .app-toolbar */}
       <div className="app-toolbar">
         <Toolbar 
           editor={editor} 
@@ -205,21 +224,17 @@ const handleExportPdf = () => {
         />
       </div>
 
-      {/* Scroll area — padding removed in print via .app-scroll-area */}
       <div
         ref={scrollRef}
         className="app-scroll-area flex-1 overflow-auto p-8 bg-gray-50 flex justify-center"
       >
-        {/* Zoom wrapper — reset to zoom:1 in print via .app-zoom-wrapper */}
         <div className="app-zoom-wrapper" style={{ zoom: zoom / 100, display: 'inline-block' }}>
-          {/* Paper — shadow/rounded removed in print via .app-paper */}
           <div className="app-paper bg-white shadow-lg rounded-lg" style={paddingStyle}>
             <EditorContent editor={editor} />
           </div>
         </div>
       </div>
 
-      {/* Footer — hidden in print via .app-footer */}
       <div className="app-footer bg-white border-t border-gray-200 px-4 py-2 text-xs text-gray-500 flex items-center justify-between gap-4">
         <span className="whitespace-nowrap">Status: {status}</span>
 
@@ -249,7 +264,7 @@ const handleExportPdf = () => {
           </ZoomBtn>
         </div>
 
-        <span className="whitespace-nowrap">Word Alternative v1.5 | Offline‑Ready</span>
+        <span className="whitespace-nowrap">Word Alternative v1.6 | Offline‑Ready</span>
       </div>
 
       <SettingsModal
@@ -257,6 +272,8 @@ const handleExportPdf = () => {
         onClose={() => setIsSettingsOpen(false)}
         margins={margins}
         onSaveMargins={handleSaveMargins}
+        pageNumbers={pageNumbers}
+        onSavePageNumbers={handleSavePageNumbers}
       />
     </div>
   );

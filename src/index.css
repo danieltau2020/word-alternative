@@ -54,7 +54,7 @@ body {
 }
 
 /* ============================================
-   PRINT STYLES - Simple and reliable
+   PRINT STYLES
    ============================================ */
 @media print {
   @page {
@@ -67,7 +67,6 @@ body {
     visibility: hidden;
   }
 
-  /* Show only the document content */
   .app-scroll-area,
   .app-scroll-area *,
   .app-zoom-wrapper,
@@ -79,7 +78,6 @@ body {
     visibility: visible !important;
   }
 
-  /* Reset layout for printing */
   .app-scroll-area {
     position: absolute;
     left: 0;
@@ -99,7 +97,7 @@ body {
     box-shadow: none !important;
     border-radius: 0 !important;
     margin: 0 !important;
-    padding: 25.4mm !important; /* Default A4 margins */
+    padding: 25.4mm !important;
   }
 
   .tiptap {
@@ -108,7 +106,6 @@ body {
     margin: 0 !important;
   }
 
-  /* Prevent page breaks inside elements */
   p, h1, h2, h3, ul, ol, blockquote, table, img {
     page-break-inside: avoid;
   }
@@ -116,4 +113,77 @@ body {
   h1, h2, h3 {
     page-break-after: avoid;
   }
+
+  /* ============================================
+     PAGE NUMBERS (only when .has-page-numbers is set)
+     Uses CSS @page counters — works in Chrome, Edge, Safari
+     ============================================ */
+}
+
+.has-page-numbers {
+  counter-reset: page;
+}
+
+.has-page-numbers @page {
+  /* Default: bottom-center */
+  @bottom-center {
+    content: counter(page);
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 10pt;
+    color: #333;
+  }
+}
+
+/* Position variants — applied via data attribute on <html> */
+html[data-page-position="bottom-left"] @page {
+  @bottom-left {
+    content: counter(page);
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 10pt;
+    color: #333;
+  }
+}
+
+html[data-page-position="bottom-right"] @page {
+  @bottom-right {
+    content: counter(page);
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 10pt;
+    color: #333;
+  }
+}
+
+html[data-page-position="top-center"] @page {
+  @top-center {
+    content: counter(page);
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 10pt;
+    color: #333;
+  }
+}
+
+html[data-page-position="top-left"] @page {
+  @top-left {
+    content: counter(page);
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 10pt;
+    color: #333;
+  }
+}
+
+html[data-page-position="top-right"] @page {
+  @top-right {
+    content: counter(page);
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 10pt;
+    color: #333;
+  }
+}
+
+/* Hide Netlify badge when printing */
+div[style*="position: fixed"][style*="bottom"][style*="right"],
+div[style*="position:fixed"][style*="bottom"][style*="right"],
+a[href*="netlify.com"],
+img[alt*="Netlify"] {
+  display: none !important;
 }
