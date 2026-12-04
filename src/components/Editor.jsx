@@ -17,7 +17,7 @@ import mammoth from 'mammoth';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import Toolbar from './Toolbar';
 import SettingsModal from './SettingsModal';
-import { paginateAndPrint, buildPrintPages, measureAndPaginate } from '../utils/pdfPrint';
+import { paginateAndPrint } from "../utils/pdfPrint";
 import { usePageCounter } from '../hooks/usePageCounter';
 
 const PAPER_WIDTH_PX = 794;
