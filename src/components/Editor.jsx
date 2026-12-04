@@ -17,7 +17,7 @@ import mammoth from 'mammoth';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import Toolbar from './Toolbar';
 import SettingsModal from './SettingsModal';
-import { paginateAndPrint, renderPages } from '../utils/pdfPrint';
+import { paginateAndPrint } from '../utils/pdfPrint';
 import { usePageCounter } from '../hooks/usePageCounter';
 
 const PAPER_WIDTH_PX = 794;
@@ -72,7 +72,6 @@ const Editor = () => {
     },
   });
 
-  // LIVE PAGE COUNTER (same algorithm as the PDF)
   const pageInfo = usePageCounter(editor, scrollRef, margins, zoom);
 
   useEffect(() => {
@@ -85,22 +84,6 @@ const Editor = () => {
   useEffect(() => { localStorage.setItem('word-alt-zoom', String(zoom)); }, [zoom]);
   useEffect(() => { localStorage.setItem('word-alt-margins', JSON.stringify(margins)); }, [margins]);
   useEffect(() => { localStorage.setItem('word-alt-page-numbers', JSON.stringify(pageNumbers)); }, [pageNumbers]);
-
-  // Keep raw Ctrl+P working: paginate synchronously from localStorage
-  useEffect(() => {
-    const onBeforePrint = () => {
-      try {
-        const html = localStorage.getItem('word-alt-content') || '';
-        const m = JSON.parse(localStorage.getItem('word-alt-margins') || 'null') || DEFAULT_MARGINS;
-        const p = JSON.parse(localStorage.getItem('word-alt-page-numbers') || 'null') || DEFAULT_PAGE_NUMBERS;
-        renderPages({ html, margins: m, pageNumbers: p });
-      } catch (e) {
-        console.error('Beforeprint error:', e);
-      }
-    };
-    window.addEventListener('beforeprint', onBeforePrint);
-    return () => window.removeEventListener('beforeprint', onBeforePrint);
-  }, []);
 
   const zoomIn = useCallback(() => setZoom((z) => clamp(z + STEP)), []);
   const zoomOut = useCallback(() => setZoom((z) => clamp(z - STEP)), []);
@@ -180,8 +163,9 @@ const Editor = () => {
 
   const handleExportPdf = async () => {
     if (!editor) return;
-    setStatus('Paginating & preparing PDF...');
+    setStatus('Preparing PDF...');
     try {
+      console.log('PDF export started');
       await paginateAndPrint({ 
         html: editor.getHTML(), 
         margins, 
@@ -194,7 +178,11 @@ const Editor = () => {
     }
   };
 
-  const handleSaveMargins = (newMargins) => { setMargins(newMargins); setStatus('Margins updated'); };
+  const handleSaveMargins = (newMargins) => { 
+    setMargins(newMargins); 
+    setStatus('Margins updated'); 
+  };
+  
   const handleSavePageNumbers = (newPageNumbers) => {
     setPageNumbers(newPageNumbers);
     setStatus(newPageNumbers.enabled ? 'Page numbers enabled' : 'Page numbers disabled');
@@ -259,7 +247,7 @@ const Editor = () => {
           <ZoomBtn onClick={zoomReset} title="Reset zoom"><RotateCcw size={16} /></ZoomBtn>
         </div>
 
-        <span className="whitespace-nowrap">Word Alternative v1.8 | Offline‑Ready</span>
+        <span className="whitespace-nowrap">Word Alternative v1.9 | Offline‑Ready</span>
       </div>
 
       <SettingsModal
