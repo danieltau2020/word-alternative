@@ -161,22 +161,51 @@ const Editor = () => {
     }
   };
 
-  const handleExportPdf = async () => {
-    if (!editor) return;
-    setStatus('Preparing PDF...');
-    try {
-      console.log('PDF export started');
-      await paginateAndPrint({ 
-        html: editor.getHTML(), 
-        margins, 
-        pageNumbers 
+ const handleExportPdf = async () => {
+  if (!editor) return;
+  setStatus('Preparing PDF...');
+  try {
+    console.log('PDF export started');
+    
+    // Remove Netlify badge before printing
+    const removeNetlifyBadge = () => {
+      const selectors = [
+        'div[style*="position: fixed"][style*="bottom"]',
+        'div[style*="position:fixed"][style*="bottom"]',
+        'div[style*="position: absolute"][style*="bottom"]',
+        'div[style*="position:absolute"][style*="bottom"]',
+        'a[href*="netlify.com"]',
+        'img[alt*="Netlify"]',
+        '[class*="netlify"]',
+        '[id*="netlify"]'
+      ];
+      
+      selectors.forEach(selector => {
+        const elements = document.querySelectorAll(selector);
+        elements.forEach(el => {
+          if (el.textContent?.includes('Netlify') || 
+              el.href?.includes('netlify.com') ||
+              el.alt?.includes('Netlify')) {
+            el.style.display = 'none';
+            console.log('Removed Netlify badge:', el);
+          }
+        });
       });
-      setStatus('PDF ready');
-    } catch (error) {
-      console.error('PDF export failed:', error);
-      setStatus('PDF export failed');
-    }
-  };
+    };
+    
+    removeNetlifyBadge();
+    
+    await paginateAndPrint({ 
+      html: editor.getHTML(), 
+      margins, 
+      pageNumbers 
+    });
+    setStatus('PDF ready');
+  } catch (error) {
+    console.error('PDF export failed:', error);
+    setStatus('PDF export failed');
+  }
+};
 
   const handleSaveMargins = (newMargins) => { 
     setMargins(newMargins); 
