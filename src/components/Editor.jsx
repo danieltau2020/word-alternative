@@ -94,7 +94,9 @@ const Editor = () => {
         const m = JSON.parse(localStorage.getItem('word-alt-margins') || 'null') || DEFAULT_MARGINS;
         const p = JSON.parse(localStorage.getItem('word-alt-page-numbers') || 'null') || DEFAULT_PAGE_NUMBERS;
         renderPages({ html, margins: m, pageNumbers: p });
-      } catch (e) { /* ignore */ }
+      } catch (e) {
+        console.error('Beforeprint error:', e);
+      }
     };
     window.addEventListener('beforeprint', onBeforePrint);
     return () => window.removeEventListener('beforeprint', onBeforePrint);
@@ -180,10 +182,14 @@ const Editor = () => {
     if (!editor) return;
     setStatus('Paginating & preparing PDF...');
     try {
-      await paginateAndPrint({ html: editor.getHTML(), margins, pageNumbers });
+      await paginateAndPrint({ 
+        html: editor.getHTML(), 
+        margins, 
+        pageNumbers 
+      });
       setStatus('PDF ready');
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error('PDF export failed:', error);
       setStatus('PDF export failed');
     }
   };

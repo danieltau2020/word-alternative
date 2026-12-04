@@ -30,19 +30,23 @@ export function usePageCounter(editor, scrollRef, margins, zoom) {
     setInfo({ current: page + 1, total: pag.total });
   }, [scrollRef]);
 
-  const refreshPagination = useCallback(() => {
+  const refreshPagination = useCallback(async () => {
     if (!editor) return;
     try {
-      pagRef.current = measurePagination(editor.getHTML(), marginsRef.current);
+      const html = editor.getHTML();
+      const pag = await measurePagination(html, marginsRef.current);
+      pagRef.current = pag;
       updateCurrent();
-    } catch (e) { /* ignore transient layout errors */ }
+    } catch (e) {
+      console.error('Pagination error:', e);
+    }
   }, [editor, updateCurrent]);
 
   // Debounced re-measure when content changes
   useEffect(() => {
     if (!editor) return;
     let t;
-    const debounced = () => { clearTimeout(t); t = setTimeout(refreshPagination, 200); };
+    const debounced = () => { clearTimeout(t); t = setTimeout(refreshPagination, 300); };
     editor.on('update', debounced);
     editor.on('transaction', debounced);
     refreshPagination(); // initial

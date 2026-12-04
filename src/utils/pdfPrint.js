@@ -1,10 +1,19 @@
 const MM_TO_PX = 96 / 25.4; // 3.7795 px per mm at 96 DPI
 
 /**
+ * Wait for all images in an element to finish loading
+ */
+async function waitForImages(element) {
+  const imgs = element.querySelectorAll('img');
+  await Promise.all(Array.from(imgs).map((img) =>
+    img.complete ? Promise.resolve()
+      : new Promise((r) => { img.onload = r; img.onerror = r; })
+  ));
+}
+
+/**
  * Lays out the HTML in a hidden column at the real text width and packs
- * whole top-level blocks into fixed-height A4 pages. Returns the live
- * measuring element (caller must remove it) plus per-block page assignment.
- * This is THE source of truth for both the PDF and the on-screen counter.
+ * whole top-level blocks into fixed-height A4 pages.
  */
 export function layoutBlocks(html, margins) {
   const contentWidthPx  = (210 - margins.left - margins.right) * MM_TO_PX;
@@ -24,7 +33,7 @@ export function layoutBlocks(html, margins) {
   const children = Array.from(wrap.children);
   const advances = children.map((b, i) => {
     const top = b.offsetTop;
-    const bottom = i + 1 < children.length ? children[i + 1].offsetTop : top + b.offsetHeight;
+    const bottom = i + 1 < children.length ? blocks[i + 1].offsetTop : top + b.offsetHeight;
     return bottom - top;
   });
 
@@ -48,9 +57,18 @@ export function layoutBlocks(html, margins) {
 }
 
 /** Convenience wrapper that measures and cleans up (used by the counter). */
-export function measurePagination(html, margins) {
+export async function measurePagination(html, margins) {
+  const probe = document.createElement('div');
+  probe.setAttribute('style', 'position:fixed;left:-100000px;visibility:hidden;');
+  probe.innerHTML = html || '';
+  document.body.appendChild(probe);
+  
+  // Wait for images to load before measuring
+  await waitForImages(probe);
+  
   const { wrap, blocks, total } = layoutBlocks(html, margins);
   document.body.removeChild(wrap);
+  document.body.removeChild(probe);
   return { blocks: blocks.map(b => ({ top: b.top, advance: b.advance, page: b.page })), total };
 }
 
@@ -111,17 +129,26 @@ export function renderPages({ html, margins, pageNumbers }) {
 
 /** Async path for the Save PDF button: pre-decode images, then paginate + print. */
 export async function paginateAndPrint(opts) {
-  const probe = document.createElement('div');
-  probe.setAttribute('style', 'position:fixed;left:-100000px;visibility:hidden;');
-  probe.innerHTML = opts.html || '';
-  document.body.appendChild(probe);
-  const imgs = probe.querySelectorAll('img');
-  await Promise.all(Array.from(imgs).map((img) =>
-    img.complete ? Promise.resolve()
-      : new Promise((r) => { img.onload = r; img.onerror = r; })
-  ));
-  document.body.removeChild(probe);
+  try {
+    const probe = document.createElement('div');
+    probe.setAttribute('style', 'position:fixed;left:-100000px;visibility:hidden;');
+    probe.innerHTML = opts.html || '';
+    document.body.appendChild(probe);
+    
+    // Wait for all images to load
+    await waitForImages(probe);
+    document.body.removeChild(probe);
 
-  renderPages(opts);
-  window.print();
+    // Render paginated pages
+    renderPages(opts);
+    
+    // Small delay to ensure DOM is ready
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    // Trigger print
+    window.print();
+  } catch (error) {
+    console.error('PDF export error:', error);
+    throw error;
+  }
 }
