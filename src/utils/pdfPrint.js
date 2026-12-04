@@ -59,9 +59,9 @@ export function buildPrintHtml(blocks, margins, pageNumbers) {
   blocks.forEach((block) => {
     if (block.page !== currentPageIdx) {
       if (currentPageIdx !== -1) {
-        pagesHtml += `</div>`; // close content
+        pagesHtml += `</div>`;
         pagesHtml += buildPageNumberHtml(currentPageIdx, margins, pageNumbers);
-        pagesHtml += `</div>`; // close page
+        pagesHtml += `</div>`;
       }
       currentPageIdx = block.page;
       pagesHtml += `<div class="print-page">`;
@@ -84,21 +84,8 @@ export function buildPrintHtml(blocks, margins, pageNumbers) {
   <style>
     @page { size: A4; margin: 0; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body {
-      background: #fff;
-      margin: 0;
-      padding: 0;
-      font-family: Calibri, Arial, sans-serif;
-    }
-    .print-page {
-      position: relative;
-      width: 210mm;
-      min-height: 297mm;
-      background: #fff;
-      page-break-after: always;
-      page-break-inside: avoid;
-      overflow: hidden;
-    }
+    html, body { background: #fff; margin: 0; padding: 0; font-family: Calibri, Arial, sans-serif; }
+    .print-page { position: relative; width: 210mm; min-height: 297mm; background: #fff; page-break-after: always; page-break-inside: avoid; overflow: hidden; }
     .print-page:last-child { page-break-after: auto; }
     .print-content { width: 100%; }
     .print-content p { margin-bottom: 1em; }
@@ -115,16 +102,8 @@ export function buildPrintHtml(blocks, margins, pageNumbers) {
     .print-content mark { background: #ff0; }
     .print-content pre { background: #f5f5f5; padding: 1em; overflow-x: auto; margin-bottom: 1em; }
     .print-content code { font-family: monospace; background: #f5f5f5; padding: 0.2em 0.4em; }
-    .print-page-number {
-      position: absolute;
-      font-family: Calibri, Arial, sans-serif;
-      font-size: 11pt;
-      font-weight: bold;
-      color: #000;
-    }
-    @media print {
-      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    }
+    .print-page-number { position: absolute; font-family: Calibri, Arial, sans-serif; font-size: 11pt; font-weight: bold; color: #000; }
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   </style>
 </head>
 <body>
@@ -140,26 +119,24 @@ function buildPageNumberHtml(pageIdx, margins, pageNumbers) {
   const [vert, horiz] = String(pageNumbers.position || 'bottom-center').split('-');
 
   let styles = '';
-  if (vert === 'top') {
-    styles += 'top: 5mm;';
-  } else {
-    styles += 'bottom: 5mm;';
-  }
+  styles += vert === 'top' ? 'top: 5mm;' : 'bottom: 5mm;';
 
-  if (horiz === 'left') {
-    styles += 'left: 10mm; text-align: left;';
-  } else if (horiz === 'right') {
-    styles += 'right: 10mm; text-align: right;';
-  } else {
-    styles += 'left: 0; right: 0; text-align: center;';
-  }
+  if (horiz === 'left') styles += 'left: 10mm; text-align: left;';
+  else if (horiz === 'right') styles += 'right: 10mm; text-align: right;';
+  else styles += 'left: 0; right: 0; text-align: center;';
 
   return `<div class="print-page-number" style="${styles}">${num}</div>`;
 }
 
 /**
- * Main function: opens a new window with paginated content, triggers print,
- * and AUTO-CLOSES the window as soon as the print dialog is dismissed.
+ * Opens a new window with paginated content, triggers print, and AUTO-CLOSES
+ * the window once the print dialog is dismissed.
+ *
+ * Browser behaviour:
+ *  - Chrome / Edge / Safari: print() is NON-blocking; the dialog stays open
+ *    after the call returns, so we rely on `afterprint` / matchMedia / focus.
+ *  - Firefox: print() is BLOCKING (JS pauses until the dialog closes) and
+ *    `afterprint` is unreliable on popups, so we close right after the call.
  */
 export async function paginateAndPrint({ html, margins, pageNumbers }) {
   try {
@@ -168,24 +145,19 @@ export async function paginateAndPrint({ html, margins, pageNumbers }) {
     const { blocks, totalPages } = await measureAndPaginate(html, margins);
     console.log(`Paginated into ${totalPages} pages`);
 
-    if (totalPages === 0) {
-      throw new Error('No content to print');
-    }
+    if (totalPages === 0) throw new Error('No content to print');
 
     const printHtml = buildPrintHtml(blocks, margins, pageNumbers);
-    console.log('Built print HTML');
 
     const printWindow = window.open('', '_blank', 'width=800,height=600');
-    if (!printWindow) {
-      throw new Error('Popup blocked. Please allow popups for this site.');
-    }
+    if (!printWindow) throw new Error('Popup blocked. Please allow popups for this site.');
 
     printWindow.document.write(printHtml);
     printWindow.document.close();
 
     await new Promise(resolve => {
       printWindow.onload = resolve;
-      setTimeout(resolve, 500); // fallback
+      setTimeout(resolve, 500);
     });
 
     const imgs = printWindow.document.querySelectorAll('img');
@@ -196,7 +168,7 @@ export async function paginateAndPrint({ html, margins, pageNumbers }) {
 
     await new Promise(resolve => setTimeout(resolve, 300));
 
-    // ---- AUTO-CLOSE the print window when the dialog is dismissed ----
+    // ---- close helpers ----
     let closed = false;
     const closeWindow = () => {
       if (closed) return;
@@ -206,33 +178,36 @@ export async function paginateAndPrint({ html, margins, pageNumbers }) {
       }
     };
 
-    // Method 1: afterprint — fires in Chrome, Edge, Firefox, Safari
-    printWindow.addEventListener('afterprint', closeWindow, { once: true });
+    const isFirefox = /firefox/i.test(navigator.userAgent);
 
-    // Method 2: matchMedia('print') change — modern & very reliable
-    try {
-      const mq = printWindow.matchMedia('print');
-      const mqHandler = (e) => {
-        if (!e.matches) {           // print state ended -> dialog closed
-          closeWindow();
-          mq.removeEventListener('change', mqHandler);
-        }
-      };
-      mq.addEventListener('change', mqHandler);
-    } catch (e) { /* ignore */ }
+    if (!isFirefox) {
+      // Event-based triggers for Chrome / Edge / Safari
+      printWindow.addEventListener('afterprint', closeWindow, { once: true });
 
-    // Method 3: focus fallback — if the window regains focus after the
-    // dialog blurred it, and the above didn't fire, close it.
-    let hadBlur = false;
-    printWindow.addEventListener('blur', () => { hadBlur = true; });
-    printWindow.addEventListener('focus', () => {
-      if (hadBlur && !closed) {
-        setTimeout(closeWindow, 250); // give afterprint priority
-      }
-    });
+      try {
+        const mq = printWindow.matchMedia('print');
+        const mqHandler = (e) => {
+          if (!e.matches) { closeWindow(); mq.removeEventListener('change', mqHandler); }
+        };
+        mq.addEventListener('change', mqHandler);
+      } catch (e) { /* ignore */ }
+
+      let hadBlur = false;
+      printWindow.addEventListener('blur', () => { hadBlur = true; });
+      printWindow.addEventListener('focus', () => {
+        if (hadBlur && !closed) setTimeout(closeWindow, 250);
+      });
+    }
 
     console.log('Opening print dialog...');
     printWindow.print();
+
+    // Firefox: print() is blocking, so the dialog is already gone here.
+    if (isFirefox) {
+      closeWindow();
+      setTimeout(closeWindow, 1000); // safety net
+    }
+
     return true;
   } catch (error) {
     console.error('PDF export failed:', error);
