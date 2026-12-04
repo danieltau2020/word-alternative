@@ -3,20 +3,10 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-gray-100 text-gray-900 font-sans;
-  margin: 0;
-  padding: 0;
-}
+body { @apply bg-gray-100 text-gray-900 font-sans; margin: 0; padding: 0; }
 
-/* TipTap Editor Styles (A4 Paper Simulation) */
-.tiptap {
-  @apply bg-white mx-auto outline-none;
-  width: 21cm;
-  min-height: 29.7cm;
-}
+.tiptap { @apply bg-white mx-auto outline-none; width: 21cm; min-height: 29.7cm; }
 
-/* Typography */
 .tiptap p { @apply mb-4; }
 .tiptap h1 { @apply text-3xl font-bold mb-4; }
 .tiptap h2 { @apply text-2xl font-bold mb-3; }
@@ -28,76 +18,34 @@ body {
 .tiptap pre { @apply bg-gray-800 text-white p-4 rounded-lg mb-4 overflow-x-auto; }
 .tiptap mark { @apply bg-yellow-200; }
 
-/* Table Styles */
 .tiptap table { @apply border-collapse border border-gray-300 my-4 w-full; }
 .tiptap th, .tiptap td { @apply border border-gray-300 px-4 py-2 text-left; }
 .tiptap th { @apply bg-gray-100 font-bold; }
 .tiptap .selectedCell:after {
-  @apply bg-blue-200 opacity-50;
-  content: "";
-  left: 0; right: 0; top: 0; bottom: 0;
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
+  @apply bg-blue-200 opacity-50; content: "";
+  left: 0; right: 0; top: 0; bottom: 0; position: absolute; z-index: 2; pointer-events: none;
 }
-
-/* Image Styles */
 .tiptap img { @apply max-w-full h-auto rounded-lg shadow-sm my-4; display: block; }
 
-/* ---- Paginated print root: hidden on screen ---- */
+/* print root hidden on screen; JS controls print visibility */
 #print-root { display: none; }
-.print-content.tiptap { width: auto; min-height: 0; box-shadow: none; margin: 0; }
 
-/* ============================================
-   PRINT: show ONLY the paginated pages
-   ============================================ */
 @media print {
   @page { size: A4; margin: 0; }
-
   html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
 
-  /* Hide the entire editor UI */
-  .app-root, .app-root * { display: none !important; }
-
-  /* Show our JS-generated pages */
+  /* fallback only — JS already toggles these */
+  .app-root { display: none !important; }
   #print-root { display: block !important; }
 
-  .print-page {
-    position: relative;
-    width: 210mm;
-    min-height: 297mm;
-    background: #fff !important;
-    box-shadow: none !important;
-    page-break-after: always;
-    overflow: visible;
-  }
-
-  .print-content.tiptap {
-    width: auto !important;
-    min-height: 0 !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-  }
-  .print-content img { max-width: 100% !important; height: auto !important; }
-
-  .print-content img, .print-content table, .print-content blockquote {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  /* Aggressively hide Netlify badge */
+  /* kill the Netlify badge no matter how it's injected */
   div[style*="position: fixed"][style*="bottom"],
   div[style*="position:fixed"][style*="bottom"],
   div[style*="position: absolute"][style*="bottom"],
   div[style*="position:absolute"][style*="bottom"],
-  a[href*="netlify.com"],
-  img[alt*="Netlify"],
-  [class*="netlify"],
-  [id*="netlify"] {
-    display: none !important;
-    visibility: hidden !important;
-    opacity: 0 !important;
-    width: 0 !important;
-    height: 0 !important;
+  a[href*="netlify.com"], img[alt*="Netlify"],
+  [class*="netlify"], [id*="netlify"] {
+    display: none !important; visibility: hidden !important;
+    opacity: 0 !important; width: 0 !important; height: 0 !important;
   }
 }
