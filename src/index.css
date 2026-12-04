@@ -62,7 +62,6 @@ body {
     margin: 0;
   }
 
-  /* Hide everything except the document */
   body * {
     visibility: hidden;
   }
@@ -112,71 +111,6 @@ body {
 
   h1, h2, h3 {
     page-break-after: avoid;
-  }
-
-  /* ============================================
-     PAGE NUMBERS (only when .has-page-numbers is set)
-     Uses CSS @page counters — works in Chrome, Edge, Safari
-     ============================================ */
-}
-
-.has-page-numbers {
-  counter-reset: page;
-}
-
-.has-page-numbers @page {
-  /* Default: bottom-center */
-  @bottom-center {
-    content: counter(page);
-    font-family: Calibri, Arial, sans-serif;
-    font-size: 10pt;
-    color: #333;
-  }
-}
-
-/* Position variants — applied via data attribute on <html> */
-html[data-page-position="bottom-left"] @page {
-  @bottom-left {
-    content: counter(page);
-    font-family: Calibri, Arial, sans-serif;
-    font-size: 10pt;
-    color: #333;
-  }
-}
-
-html[data-page-position="bottom-right"] @page {
-  @bottom-right {
-    content: counter(page);
-    font-family: Calibri, Arial, sans-serif;
-    font-size: 10pt;
-    color: #333;
-  }
-}
-
-html[data-page-position="top-center"] @page {
-  @top-center {
-    content: counter(page);
-    font-family: Calibri, Arial, sans-serif;
-    font-size: 10pt;
-    color: #333;
-  }
-}
-
-html[data-page-position="top-left"] @page {
-  @top-left {
-    content: counter(page);
-    font-family: Calibri, Arial, sans-serif;
-    font-size: 10pt;
-    color: #333;
-  }
-}
-
-html[data-page-position="top-right"] @page {
-  @top-right {
-    content: counter(page);
-    font-family: Calibri, Arial, sans-serif;
-    font-size: 10pt;
-    color: #333;
   }
 }
 

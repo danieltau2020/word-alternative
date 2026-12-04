@@ -87,14 +87,40 @@ const Editor = () => {
 
   useEffect(() => {
     localStorage.setItem('word-alt-page-numbers', JSON.stringify(pageNumbers));
-    // Apply/remove the CSS class that controls page number visibility
+  }, [pageNumbers]);
+
+  // Dynamically inject/remove @page CSS for page numbers
+  useEffect(() => {
+    const styleId = 'page-numbers-style';
+    let styleEl = document.getElementById(styleId);
+
     if (pageNumbers.enabled) {
-      document.documentElement.classList.add('has-page-numbers');
-      document.documentElement.setAttribute('data-page-position', pageNumbers.position);
-      document.documentElement.setAttribute('data-page-start', String(pageNumbers.startAt));
+      // Remove existing style if present
+      if (styleEl) styleEl.remove();
+
+      // Create new style element with @page rules
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      styleEl.textContent = `
+        @page {
+          @${pageNumbers.position} {
+            content: counter(page);
+            font-family: Calibri, Arial, sans-serif;
+            font-size: 10pt;
+            color: #333;
+          }
+        }
+      `;
+      document.head.appendChild(styleEl);
     } else {
-      document.documentElement.classList.remove('has-page-numbers');
+      // Remove style element if page numbers are disabled
+      if (styleEl) styleEl.remove();
     }
+
+    // Cleanup on unmount
+    return () => {
+      if (styleEl) styleEl.remove();
+    };
   }, [pageNumbers]);
 
   const zoomIn = useCallback(() => setZoom((z) => clamp(z + STEP)), []);
